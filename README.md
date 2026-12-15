@@ -2,16 +2,30 @@
 
 **A fast, native code editor written in Rust — no Electron, no Node, zero telemetry, fail-closed by design.**
 
-HostCode is the HOST AI code editor by ViBAAN: a clean-room, open-source text editor and terminal editor core, built from scratch in pure Rust with zero dependencies in V1.
+HostCode is the HOST AI code editor by ViBAAN: a clean-room, open-source text editor and terminal editor core, built from scratch in pure Rust with zero dependencies.
 
 HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V1 (0.1.0)
+## Status: V2 (0.2.0)
 
-V1 is the editor core plus a command-line front end. It is honest about what
-it is: the foundation the later versions build on, not yet a graphical IDE.
+V2 adds the file explorer, multi-buffer tab sessions, config and themes on
+top of the V1 editor core. It is honest about what it is: a terminal-first
+editor core, not yet a graphical IDE (that is V5).
+
+### What V2 adds
+
+- **File explorer**: deterministic workspace tree; `.git`/`target`/
+  `node_modules` skipped, symlinks never followed out of the tree,
+  depth/entry caps so huge folders cannot hang the editor.
+- **Tabs / multi-buffer sessions**: several files open at once, each with
+  its own cursor, undo history and dirty flag; reopening a file switches
+  to its tab; closing a tab with unsaved edits is refused unless forced.
+- **Config**: `.hostcode` file (`theme`, `tab_width`, `line_numbers`,
+  `word_wrap`, `show_hidden`); unknown keys warn instead of silently
+  doing nothing.
+- **Themes**: `host-dark`, `host-light`, `mono` (mono emits no colour).
 
 ### What V1 does
 
@@ -35,6 +49,9 @@ it is: the foundation the later versions build on, not yet a graphical IDE.
 ```sh
 cargo run --release -- path/to/file.rs        # view with line numbers
 cargo run --release -- edit path/to/file.rs   # interactive editor
+cargo run --release -- session a.rs b.rs      # multi-buffer tabs
+cargo run --release -- explore .              # workspace file tree
+cargo run --release -- config                 # effective config
 cargo run --release -- check path/to/file.rs  # lines / words / chars
 cargo run --release -- --version
 ```
@@ -51,7 +68,7 @@ cargo test
 
 ## Roadmap
 
-- **V2** — file explorer, tabs, multi-buffer sessions, config and themes.
+- **V2** — file explorer, tabs, multi-buffer sessions, config and themes. ✅ shipped (0.2.0)
 - **V3** — syntax highlighting, integrated terminal, project-wide search.
 - **V4** — LSP client (diagnostics, go-to-definition) with sandboxed servers.
 - **V5** — graphical shell, split views, extension API with trust gates.
@@ -75,13 +92,14 @@ MIT — see [LICENSE](LICENSE). Copyright © 2026 ViBAAN.
 **Is HostCode a VS Code fork?** No. Clean-room, written from scratch in Rust.
 No code is copied from VS Code, rscode, or any existing editor.
 
-**Does this Rust code editor need Electron or Node?** No. V1 is a native
+**Does this Rust code editor need Electron or Node?** No. HostCode is a native
 Rust binary using only the standard library.
 
 **Does it send telemetry?** No telemetry, no accounts, no tracking.
 
-**What works today?** V1 (0.1.0): buffer engine, undo/redo, find/replace,
-fail-closed workspace trust, path guard, secret redaction, and a CLI editor.
+**What works today?** V2 (0.2.0): buffer engine, undo/redo, find/replace,
+fail-closed workspace trust, path guard, secret redaction, CLI editor,
+file explorer, multi-buffer tab sessions, config and themes.
 The graphical shell is planned for V5 — see the roadmap above.
 
 

@@ -1,8 +1,14 @@
 //! HostCode core — original clean-room editor engine by ViBAAN.
 //!
-//! V1 scope: a line-based text buffer with a character cursor, undo/redo,
-//! find/replace, fail-closed workspace trust with path-traversal guards, and
-//! secret redaction for logs and reports. No third-party dependencies.
+//! V1: line-based text buffer, undo/redo, find/replace, fail-closed
+//! workspace trust, path-traversal guards, secret redaction.
+//! V2: file explorer, multi-buffer tab sessions, config, themes.
+//! No third-party dependencies.
+
+pub mod config;
+pub mod explorer;
+pub mod session;
+pub mod theme;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
