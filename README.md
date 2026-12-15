@@ -1,6 +1,8 @@
-# HostCode
+# HostCode — Native Rust Code Editor (No Electron, Zero Telemetry)
 
-**HOST AI code editor by ViBAAN** — a clean-room code editor written in Rust.
+**A fast, native code editor written in Rust — no Electron, no Node, zero telemetry, fail-closed by design.**
+
+HostCode is the HOST AI code editor by ViBAAN: a clean-room, open-source text editor and terminal editor core, built from scratch in pure Rust with zero dependencies in V1.
 
 HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
@@ -67,3 +69,29 @@ only what is implemented and verified.
 ## License
 
 MIT — see [LICENSE](LICENSE). Copyright © 2026 ViBAAN.
+
+## FAQ
+
+**Is HostCode a VS Code fork?** No. Clean-room, written from scratch in Rust.
+No code is copied from VS Code, rscode, or any existing editor.
+
+**Does this Rust code editor need Electron or Node?** No. V1 is a native
+Rust binary using only the standard library.
+
+**Does it send telemetry?** No telemetry, no accounts, no tracking.
+
+**What works today?** V1 (0.1.0): buffer engine, undo/redo, find/replace,
+fail-closed workspace trust, path guard, secret redaction, and a CLI editor.
+The graphical shell is planned for V5 — see the roadmap above.
+
+
+## More open-source projects by ViBAAN
+
+- [HostNavik](https://github.com/xvibaan/hostnavik) — Rust headless AI browser without Chromium
+- [apikhoj](https://github.com/xvibaan/apikhoj) — offline Rust CLI to search public APIs
+- [sansgloss](https://github.com/xvibaan/sansgloss) — Rust scanner for AI-generated-looking UI
+- [kerfwell](https://github.com/xvibaan/kerfwell) — design-polish skill + Rust UI checker
+- [RozgarAI](https://github.com/xvibaan/rozgarai) — self-earning agent experiment, paper mode only
+- [HOST AI Hinglish Model](https://github.com/xvibaan/host-ai-hinglish-model) — small offline Hinglish LLM experiment
+
+Built in the open as part of HOST AI. Honest status over hype: if a project is staging, paper-mode, or not production-ready, its README says so.
