@@ -8,7 +8,17 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V10 (0.10.0)
+## Status: V13 (0.13.0)
+
+V13 adds the **inbuilt model slot** (`hostcode ai slots`): Host's own
+model gets a reserved slot that stays not-ready until its benchmark
+passes — no fake model claim. Slot picking is fail-closed (offline
+never picks cloud, pinned unready slot rejected, local endpoints
+loopback-only). V11 live HTTPS transport and V12 sandboxed agent
+tools are included. Honest label: no live cloud call tested yet,
+GUI model picker and manager view are future work.
+
+### What V10 adds
 
 V10 adds the **agent pane** to the workbench (fourth pane, focus
 cycling, secret-redacted capped lines; the X11 window draws the same

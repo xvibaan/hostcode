@@ -1,3 +1,6 @@
+## 0.13.0 — V13 (2026-12-16)
+- Inbuilt model slot (hostcode ai slots), fail-closed picking, README sync.
+
 # Changelog
 
 ## 0.12.0 — V12 (2026-12-16)

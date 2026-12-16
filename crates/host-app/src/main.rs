@@ -755,7 +755,7 @@ fn main() -> ExitCode {
 
 /// V9: API-first agent CLI. Keys from environment only, never printed.
 fn ai_cmd(args: &[String]) -> ExitCode {
-    use host_ai_api::{agent, local_tier, ndjson, provider, tier_spec, thread_cap};
+    use host_ai_api::{agent, local_tier, ndjson, provider, slot, tier_spec, thread_cap};
     match args.first().map(String::as_str) {
         Some("providers") => {
             for p in provider::CATALOG {
@@ -793,6 +793,15 @@ fn ai_cmd(args: &[String]) -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|ndjson"); ExitCode::FAILURE }
+        Some("slots") => {
+            for s in slot::default_slots() {
+                println!("{} kind={:?} ready={} endpoint={} key={}", s.id, s.kind, s.ready,
+                    if s.endpoint.is_empty() { "-" } else { s.endpoint },
+                    s.env_key.unwrap_or("-"));
+            }
+            println!("host-inbuilt: apna model benchmark pass par hi ready hoga, abhi khali slot");
+            ExitCode::SUCCESS
+        }
+        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|ndjson|slots"); ExitCode::FAILURE }
     }
 }
