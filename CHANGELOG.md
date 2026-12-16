@@ -1,3 +1,6 @@
+## 0.24.0 — V24 (2026-12-16)
+- doctor diagnostics: Doctor diagnostics: labelled health checks (pass/warn/fail) with an honest summary, never a fake all-green.
+
 ## 0.23.0 — V23 (2026-12-16)
 - release packager: Release packager: version parsing, honest release notes and a pre-release checklist that fails closed.
 

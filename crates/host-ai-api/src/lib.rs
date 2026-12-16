@@ -13,6 +13,7 @@ pub mod board;
 pub mod gate;
 pub mod memory;
 pub mod release;
+pub mod doctor;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
