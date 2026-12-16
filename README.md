@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V15 (0.15.0)
+## Status: V16 (0.16.0)
+
+V16 adds **browser verification gate**: Browser verification gate: a pass needs real evidence (page, console, network); missing evidence fails closed. Honest label: tested module, live GUI/model wiring is future work.
 
 V15 adds **manager and bounded parallel teams**: Manager allocates missions to teams (at least two agents per team), bounded parallel slots, no auto-start of the next round. Honest label: tested module, live GUI/model wiring is future work.
 

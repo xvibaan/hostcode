@@ -1,3 +1,6 @@
+## 0.16.0 — V16 (2026-12-16)
+- browser verification gate: Browser verification gate: a pass needs real evidence (page, console, network); missing evidence fails closed.
+
 ## 0.15.0 — V15 (2026-12-16)
 - manager and bounded parallel teams: Manager allocates missions to teams (at least two agents per team), bounded parallel slots, no auto-start of the next round.
 
