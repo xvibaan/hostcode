@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0 — V12 (2026-12-16)
+
+- Sandboxed agent tools in `host-agent`: workspace-confined read/list/
+  search, staged writes (diff summary, explicit approval, atomic
+  apply), allowlisted command runner (no shell, scrubbed environment,
+  timeout, capped redacted output). Read/write/run are separate
+  capabilities, all fail-closed without workspace trust; path escapes,
+  symlink escapes and secret-looking files (.env, *.key, *.pem,
+  credentials) are refused. 16 tests in the crate, all passing.
+
 ## 0.11.0 — V11 (2026-12-16)
 
 - Live provider transport: new `host-agent` crate (zero dependencies).

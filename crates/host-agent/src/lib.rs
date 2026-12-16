@@ -10,6 +10,7 @@
 //! secret in a header value or config file, rejected.
 
 pub mod chat;
+pub mod sandbox;
 pub mod transport;
 
 /// Redact anything that looks like a bearer/API secret from text that may
