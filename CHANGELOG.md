@@ -1,3 +1,6 @@
+## 0.18.0 — V18 (2026-12-16)
+- context packer with budget: Context packer: priority items packed under a hard character budget, secrets redacted before anything leaves.
+
 ## 0.17.0 — V17 (2026-12-16)
 - staged diff review: Staged diff review: parse unified diffs, count hunks, reject malformed or oversized patches before apply.
 

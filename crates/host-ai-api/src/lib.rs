@@ -8,6 +8,7 @@ pub mod runtime;
 pub mod slot;
 pub mod manager;
 pub mod verify;
+pub mod context;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
