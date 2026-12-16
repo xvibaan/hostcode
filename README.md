@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V16 (0.16.0)
+## Status: V17 (0.17.0)
+
+V17 adds **staged diff review**: Staged diff review: parse unified diffs, count hunks, reject malformed or oversized patches before apply. Honest label: tested module, live GUI/model wiring is future work.
 
 V16 adds **browser verification gate**: Browser verification gate: a pass needs real evidence (page, console, network); missing evidence fails closed. Honest label: tested module, live GUI/model wiring is future work.
 

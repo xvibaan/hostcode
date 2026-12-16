@@ -1,3 +1,6 @@
+## 0.17.0 — V17 (2026-12-16)
+- staged diff review: Staged diff review: parse unified diffs, count hunks, reject malformed or oversized patches before apply.
+
 ## 0.16.0 — V16 (2026-12-16)
 - browser verification gate: Browser verification gate: a pass needs real evidence (page, console, network); missing evidence fails closed.
 
