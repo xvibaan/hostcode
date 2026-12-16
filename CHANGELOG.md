@@ -1,3 +1,6 @@
+## 0.23.0 — V23 (2026-12-16)
+- release packager: Release packager: version parsing, honest release notes and a pre-release checklist that fails closed.
+
 ## 0.22.0 — V22 (2026-12-16)
 - plugin registry: Plugin registry: manifest validation with trust gates; untrusted workspaces cannot enable plugins.
 

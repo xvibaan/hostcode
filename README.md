@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V22 (0.22.0)
+## Status: V23 (0.23.0)
+
+V23 adds **release packager**: Release packager: version parsing, honest release notes and a pre-release checklist that fails closed. Honest label: tested module, live GUI/model wiring is future work.
 
 V22 adds **plugin registry**: Plugin registry: manifest validation with trust gates; untrusted workspaces cannot enable plugins. Honest label: tested module, live GUI/model wiring is future work.
 
