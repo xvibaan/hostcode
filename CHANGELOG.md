@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — V3 (2026-12-16)
+
+- Syntax highlighting: zero-dependency tokenizer for Rust/Python/JS/Markdown,
+  theme-painted ANSI output.
+- Integrated terminal: fail-closed behind workspace trust (`--trust`),
+  no shell interpolation, capped + secret-redacted output.
+- Project-wide search: tree walk, binary/oversized skip, redacted snippets.
+- CLI: `highlight`, `search`, `run` commands. 44 tests passing.
+
 ## 0.2.0 — V2 (2026-12-16)
 
 - File explorer: sorted workspace tree, noise dirs skipped, symlink-safe,

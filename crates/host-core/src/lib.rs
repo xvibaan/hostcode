@@ -3,11 +3,15 @@
 //! V1: line-based text buffer, undo/redo, find/replace, fail-closed
 //! workspace trust, path-traversal guards, secret redaction.
 //! V2: file explorer, multi-buffer tab sessions, config, themes.
+//! V3: syntax highlighting, trust-gated integrated terminal, project search.
 //! No third-party dependencies.
 
 pub mod config;
 pub mod explorer;
+pub mod highlight;
+pub mod search;
 pub mod session;
+pub mod terminal;
 pub mod theme;
 
 use std::fmt;

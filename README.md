@@ -8,11 +8,22 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V2 (0.2.0)
+## Status: V3 (0.3.0)
 
-V2 adds the file explorer, multi-buffer tab sessions, config and themes on
-top of the V1 editor core. It is honest about what it is: a terminal-first
-editor core, not yet a graphical IDE (that is V5).
+V3 adds syntax highlighting, a trust-gated integrated terminal and
+project-wide search on top of V2. It is honest about what it is: a
+terminal-first editor core, not yet a graphical IDE (that is V5).
+
+### What V3 adds
+
+- **Syntax highlighting**: original zero-dependency tokenizer (comments,
+  strings, numbers, keywords, types, function calls) for Rust, Python,
+  JavaScript/TypeScript and Markdown, painted in the configured theme.
+- **Integrated terminal, fail-closed**: `hostcode run -- <cmd>` is blocked
+  until trust is explicitly granted with `--trust`; no shell interpolation,
+  output capped and secret-redacted.
+- **Project-wide search**: literal search across the workspace tree,
+  binary/oversized files skipped, snippets secret-redacted.
 
 ### What V2 adds
 
@@ -52,6 +63,9 @@ cargo run --release -- edit path/to/file.rs   # interactive editor
 cargo run --release -- session a.rs b.rs      # multi-buffer tabs
 cargo run --release -- explore .              # workspace file tree
 cargo run --release -- config                 # effective config
+cargo run --release -- highlight src/main.rs  # syntax-highlighted view
+cargo run --release -- search TODO .          # project-wide search
+cargo run --release -- run --trust -- cargo test  # trusted terminal
 cargo run --release -- check path/to/file.rs  # lines / words / chars
 cargo run --release -- --version
 ```
@@ -69,7 +83,7 @@ cargo test
 ## Roadmap
 
 - **V2** — file explorer, tabs, multi-buffer sessions, config and themes. ✅ shipped (0.2.0)
-- **V3** — syntax highlighting, integrated terminal, project-wide search.
+- **V3** — syntax highlighting, integrated terminal, project-wide search. ✅ shipped (0.3.0)
 - **V4** — LSP client (diagnostics, go-to-definition) with sandboxed servers.
 - **V5** — graphical shell, split views, extension API with trust gates.
 
@@ -97,9 +111,10 @@ Rust binary using only the standard library.
 
 **Does it send telemetry?** No telemetry, no accounts, no tracking.
 
-**What works today?** V2 (0.2.0): buffer engine, undo/redo, find/replace,
+**What works today?** V3 (0.3.0): buffer engine, undo/redo, find/replace,
 fail-closed workspace trust, path guard, secret redaction, CLI editor,
-file explorer, multi-buffer tab sessions, config and themes.
+file explorer, multi-buffer tab sessions, config, themes, syntax
+highlighting, trust-gated terminal and project-wide search.
 The graphical shell is planned for V5 — see the roadmap above.
 
 

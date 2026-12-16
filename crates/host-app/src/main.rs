@@ -2,6 +2,7 @@
 //!
 //! V1: view / edit / check a single file.
 //! V2: file explorer, multi-buffer tab sessions, config and themes.
+//! V3: syntax highlighting, trust-gated terminal, project-wide search.
 //!
 //! Usage:
 //!   hostcode <file>            view a file with line numbers
@@ -9,18 +10,25 @@
 //!   hostcode session <file...> multi-buffer session with tabs
 //!   hostcode explore [dir]     print the workspace file tree
 //!   hostcode config            show the effective config
+//!   hostcode highlight <file>  view with syntax highlighting (theme colours)
+//!   hostcode search <q> [dir]  project-wide literal search
+//!   hostcode run --trust -- <cmd...>  run a command (trusted workspace only)
 //!   hostcode check <file>      print stats; exit non-zero if unreadable
 //!   hostcode --version
 
 use host_core::config::Config;
 use host_core::explorer::{explore, render_tree, ExplorerOptions};
+use host_core::highlight::{highlight_line, Language};
+use host_core::search::search_project;
 use host_core::session::Session;
-use host_core::{redact_secrets, Buffer};
+use host_core::terminal::run_in_workspace;
+use host_core::theme;
+use host_core::{redact_secrets, Buffer, Workspace};
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.2.0 (V2)";
+const VERSION: &str = "hostcode 0.3.0 (V3)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -235,6 +243,17 @@ fn session(files: &[String], cfg: &Config) -> io::Result<()> {
     Ok(())
 }
 
+/// V3: print a buffer with syntax highlighting in the configured theme.
+fn print_highlighted(buf: &Buffer, path: &Path, cfg: &Config) {
+    let lang = Language::from_path(&path.to_string_lossy());
+    let theme = theme::by_name(&cfg.theme).unwrap_or(theme::HOST_DARK);
+    let width = buf.line_count().to_string().len();
+    for (i, line) in buf.lines().iter().enumerate() {
+        println!("{:>width$} | {}", i + 1, highlight_line(line, lang, theme), width = width);
+    }
+    println!("-- {} lines, theme {}", buf.line_count(), theme.name);
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cfg = load_config();
@@ -254,6 +273,8 @@ fn main() -> ExitCode {
             println!("{VERSION} — HOST AI code editor by ViBAAN");
             println!("usage: hostcode <file> | hostcode edit <file> | hostcode session <file...>");
             println!("       hostcode explore [dir] | hostcode config | hostcode check <file>");
+            println!("       hostcode highlight <file> | hostcode search <query> [dir]");
+            println!("       hostcode run --trust -- <cmd...>  (fail-closed without --trust)");
             ExitCode::SUCCESS
         }
         Some("explore") => {
@@ -276,6 +297,87 @@ fn main() -> ExitCode {
             }
         },
         Some("session") => run(session(&args[1..], &cfg)),
+        Some("highlight") => match args.get(1) {
+            Some(file) => match load(Path::new(file)) {
+                Ok(buf) => {
+                    print_highlighted(&buf, Path::new(file), &cfg);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: cannot read {file}: {e}");
+                    ExitCode::FAILURE
+                }
+            },
+            None => {
+                eprintln!("usage: hostcode highlight <file>");
+                ExitCode::FAILURE
+            }
+        },
+        Some("search") => match args.get(1) {
+            Some(query) => {
+                let dir = args.get(2).map(String::as_str).unwrap_or(".");
+                match search_project(Path::new(dir), query) {
+                    Ok(report) => {
+                        for h in &report.hits {
+                            println!("{}:{}:{}: {}", h.rel_path, h.line, h.col, h.snippet);
+                        }
+                        println!(
+                            "-- {} hit(s), {} file(s) searched, {} skipped",
+                            report.hits.len(),
+                            report.files_searched,
+                            report.skipped
+                        );
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        ExitCode::FAILURE
+                    }
+                }
+            }
+            None => {
+                eprintln!("usage: hostcode search <query> [dir]");
+                ExitCode::FAILURE
+            }
+        },
+        Some("run") => {
+            // Fail-closed: execution needs an explicit --trust grant for
+            // this invocation; there is no shell, args pass through as-is.
+            let rest = &args[1..];
+            let trusted = rest.first().map(String::as_str) == Some("--trust");
+            let cmd: Vec<&str> = rest
+                .iter()
+                .skip(if trusted { 1 } else { 0 })
+                .skip_while(|a| a.as_str() == "--")
+                .map(String::as_str)
+                .collect();
+            if cmd.is_empty() {
+                eprintln!("usage: hostcode run --trust -- <cmd...>");
+                return ExitCode::FAILURE;
+            }
+            let mut ws = Workspace::new(PathBuf::from("."));
+            if trusted {
+                ws.grant_trust();
+            }
+            match run_in_workspace(&ws, cmd[0], &cmd[1..]) {
+                Ok(out) => {
+                    print!("{}", out.stdout);
+                    eprint!("{}", out.stderr);
+                    if out.truncated {
+                        eprintln!("-- output truncated");
+                    }
+                    match out.status {
+                        Some(0) => ExitCode::SUCCESS,
+                        Some(code) => ExitCode::from(code.clamp(1, 255) as u8),
+                        None => ExitCode::FAILURE,
+                    }
+                }
+                Err(e) => {
+                    eprintln!("error: {e} (grant trust with: hostcode run --trust -- <cmd...>)");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("check") => match args.get(1) {
             Some(file) => match std::fs::read_to_string(file) {
                 Ok(text) => {
