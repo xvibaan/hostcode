@@ -3,6 +3,7 @@
 //! V1: view / edit / check a single file.
 //! V2: file explorer, multi-buffer tab sessions, config and themes.
 //! V3: syntax highlighting, trust-gated terminal, project-wide search.
+//! V4: LSP client — diagnostics, hover, go-to-definition, completion.
 //!
 //! Usage:
 //!   hostcode <file>            view a file with line numbers
@@ -13,12 +14,14 @@
 //!   hostcode highlight <file>  view with syntax highlighting (theme colours)
 //!   hostcode search <q> [dir]  project-wide literal search
 //!   hostcode run --trust -- <cmd...>  run a command (trusted workspace only)
+//!   hostcode lsp <file> [line col] --trust -- <server...>  LSP session
 //!   hostcode check <file>      print stats; exit non-zero if unreadable
 //!   hostcode --version
 
 use host_core::config::Config;
 use host_core::explorer::{explore, render_tree, ExplorerOptions};
 use host_core::highlight::{highlight_line, Language};
+use host_core::lsp::{self, LspServer};
 use host_core::search::search_project;
 use host_core::session::Session;
 use host_core::terminal::run_in_workspace;
@@ -28,7 +31,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.3.0 (V3)";
+const VERSION: &str = "hostcode 0.4.0 (V4)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -254,6 +257,117 @@ fn print_highlighted(buf: &Buffer, path: &Path, cfg: &Config) {
     println!("-- {} lines, theme {}", buf.line_count(), theme.name);
 }
 
+
+/// V4: one LSP session against a user-chosen language server.
+/// Fail-closed: without --trust the server never starts.
+fn lsp_session(args: &[String]) -> ExitCode {
+    let Some(file) = args.first() else {
+        eprintln!("usage: hostcode lsp <file> [line col] --trust -- <server...>");
+        return ExitCode::FAILURE;
+    };
+    let rest = &args[1..];
+    let mut line: i64 = 0;
+    let mut col: i64 = 0;
+    let mut idx = 0;
+    if rest.len() >= 2 {
+        if let (Ok(l), Ok(c)) = (rest[0].parse::<i64>(), rest[1].parse::<i64>()) {
+            line = (l - 1).max(0);
+            col = (c - 1).max(0);
+            idx = 2;
+        }
+    }
+    let tail = &rest[idx..];
+    let trusted = tail.first().map(String::as_str) == Some("--trust");
+    let server: Vec<&str> = tail
+        .iter()
+        .skip(if trusted { 1 } else { 0 })
+        .skip_while(|a| a.as_str() == "--")
+        .map(String::as_str)
+        .collect();
+    if server.is_empty() {
+        eprintln!("usage: hostcode lsp <file> [line col] --trust -- <server...>");
+        return ExitCode::FAILURE;
+    }
+    let text = match std::fs::read_to_string(file) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: cannot read {file}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut ws = Workspace::new(PathBuf::from("."));
+    if trusted {
+        ws.grant_trust();
+    }
+    let mut srv = match LspServer::launch(&ws, server[0], &server[1..]) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error: {e} (grant trust with: hostcode lsp <file> --trust -- <server...>)");
+            return ExitCode::FAILURE;
+        }
+    };
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let root_uri = format!("file://{}", cwd.display());
+    let abs = cwd.join(file);
+    let uri = format!("file://{}", abs.display());
+    let lang = match Path::new(file).extension().and_then(|e| e.to_str()) {
+        Some("rs") => "rust",
+        Some("py") => "python",
+        Some("js") | Some("mjs") => "javascript",
+        Some("ts") => "typescript",
+        Some("md") => "markdown",
+        _ => "plaintext",
+    };
+    let run = (|| -> Result<(), Box<dyn std::error::Error>> {
+        let (init, _) = srv.call(|id| lsp::initialize_request(id, &root_uri))?;
+        let server_name = init
+            .get("serverInfo")
+            .and_then(|s| s.get("name"))
+            .and_then(|n| n.as_str())
+            .unwrap_or("language server");
+        println!("connected: {}", redact_secrets(server_name));
+        srv.notify(&lsp::initialized_notification())?;
+        srv.notify(&lsp::did_open_notification(&uri, lang, 1, &text))?;
+        let (hover, diags) = srv.call(|id| lsp::hover_request(id, &uri, line, col))?;
+        for (duri, ds) in &diags {
+            for d in ds {
+                println!(
+                    "diagnostic {} {}:{}:{} {}",
+                    d.severity_name(),
+                    duri,
+                    d.line + 1,
+                    d.character + 1,
+                    d.message
+                );
+            }
+        }
+        match lsp::hover_text(&hover) {
+            Some(t) => println!("hover: {t}"),
+            None => println!("hover: (none)"),
+        }
+        let (def, _) = srv.call(|id| lsp::definition_request(id, &uri, line, col))?;
+        let targets = lsp::definition_targets(&def);
+        if targets.is_empty() {
+            println!("definition: (none)");
+        }
+        for (turi, tl, tc) in targets {
+            println!("definition: {turi}:{}:{}", tl + 1, tc + 1);
+        }
+        let (comp, _) = srv.call(|id| lsp::completion_request(id, &uri, line, col))?;
+        let labels = lsp::completion_labels(&comp, 20);
+        println!("completion: {}", labels.join(", "));
+        Ok(())
+    })();
+    srv.shutdown();
+    match run {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {}", redact_secrets(&e.to_string()));
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cfg = load_config();
@@ -275,6 +389,7 @@ fn main() -> ExitCode {
             println!("       hostcode explore [dir] | hostcode config | hostcode check <file>");
             println!("       hostcode highlight <file> | hostcode search <query> [dir]");
             println!("       hostcode run --trust -- <cmd...>  (fail-closed without --trust)");
+            println!("       hostcode lsp <file> [line col] --trust -- <server...>");
             ExitCode::SUCCESS
         }
         Some("explore") => {
@@ -378,6 +493,7 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("lsp") => lsp_session(&args[1..]),
         Some("check") => match args.get(1) {
             Some(file) => match std::fs::read_to_string(file) {
                 Ok(text) => {

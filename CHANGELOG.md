@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — V4 (2026-12-16)
+
+- LSP client: zero-dependency JSON + JSON-RPC framing, initialize/didOpen,
+  hover, go-to-definition, completion, publishDiagnostics parsing.
+- Language-server launch fail-closed behind workspace trust (`--trust`),
+  no shell, 16 MiB message cap, diagnostics secret-redacted.
+- CLI: `lsp` command. 51 tests passing.
+
 ## 0.3.0 — V3 (2026-12-16)
 
 - Syntax highlighting: zero-dependency tokenizer for Rust/Python/JS/Markdown,

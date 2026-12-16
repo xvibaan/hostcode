@@ -8,11 +8,23 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V3 (0.3.0)
+## Status: V4 (0.4.0)
 
-V3 adds syntax highlighting, a trust-gated integrated terminal and
-project-wide search on top of V2. It is honest about what it is: a
-terminal-first editor core, not yet a graphical IDE (that is V5).
+V4 adds an LSP client (diagnostics, hover, go-to-definition, completion)
+with trust-gated language-server launch on top of V3. It is honest about
+what it is: a terminal-first editor core, not yet a graphical IDE
+(that is V5).
+
+### What V4 adds
+
+- **LSP client**: original zero-dependency JSON value + JSON-RPC framing,
+  `initialize` / `didOpen` / hover / definition / completion requests,
+  `publishDiagnostics` parsing with secret-redacted messages.
+- **Sandboxed server launch, fail-closed**: a language server never starts
+  in an untrusted workspace; `--trust` is explicit per invocation, no
+  shell interpolation, message size capped at 16 MiB.
+- **CLI**: `hostcode lsp <file> [line col] --trust -- <server...>` prints
+  diagnostics, hover text, definition targets and completions.
 
 ### What V3 adds
 
@@ -66,6 +78,7 @@ cargo run --release -- config                 # effective config
 cargo run --release -- highlight src/main.rs  # syntax-highlighted view
 cargo run --release -- search TODO .          # project-wide search
 cargo run --release -- run --trust -- cargo test  # trusted terminal
+cargo run --release -- lsp src/main.rs 1 4 --trust -- rust-analyzer  # LSP session
 cargo run --release -- check path/to/file.rs  # lines / words / chars
 cargo run --release -- --version
 ```
@@ -84,7 +97,7 @@ cargo test
 
 - **V2** — file explorer, tabs, multi-buffer sessions, config and themes. ✅ shipped (0.2.0)
 - **V3** — syntax highlighting, integrated terminal, project-wide search. ✅ shipped (0.3.0)
-- **V4** — LSP client (diagnostics, go-to-definition) with sandboxed servers.
+- **V4** — LSP client (diagnostics, hover, go-to-definition, completion) with trust-gated servers. ✅ shipped (0.4.0)
 - **V5** — graphical shell, split views, extension API with trust gates.
 
 Each version ships only when its tests pass; claims in this README describe
@@ -111,10 +124,11 @@ Rust binary using only the standard library.
 
 **Does it send telemetry?** No telemetry, no accounts, no tracking.
 
-**What works today?** V3 (0.3.0): buffer engine, undo/redo, find/replace,
+**What works today?** V4 (0.4.0): buffer engine, undo/redo, find/replace,
 fail-closed workspace trust, path guard, secret redaction, CLI editor,
 file explorer, multi-buffer tab sessions, config, themes, syntax
-highlighting, trust-gated terminal and project-wide search.
+highlighting, trust-gated terminal, project-wide search and an LSP
+client with trust-gated server launch.
 The graphical shell is planned for V5 — see the roadmap above.
 
 
