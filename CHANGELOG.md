@@ -1,3 +1,11 @@
+## Unreleased — post-V26 issue fixes (not yet pushed)
+- CI: Windows CLI smoke now uses `hostcode.exe` (the old path would fail the Windows job), `ai doctor` added to smoke, manual `workflow_dispatch`, read-only token permissions, cancel-in-progress concurrency.
+- `hostcode ai doctor`: preflight with no network and no secret values — curl presence, which provider keys are set (names only), route, inbuilt-slot readiness, render backend, GUI backend.
+- GUI honesty: the X11 window path is now Linux-only in code; macOS previously fell into the Unix X11 socket path instead of the clear Unsupported error. `gui_backend_label()` states the real backend per OS.
+- Render probe: Windows/macOS no longer blame a missing Linux `/dev/dri` node; the reason is that no GPU render path is built for that OS yet. Still CPU fallback everywhere, GPU never claimed.
+- Inbuilt slot: readiness gate codified — 180/180 benchmark cases (60 + 120) plus owner approval, fail-closed otherwise. Slot remains not-ready.
+- Transport proof: real `CurlTransport` round-trip test against a loopback HTTP server (spawn, stdin config, secret header, status split) with no provider key and no external network; skips honestly where curl is absent. A live provider call with a real key is still not claimed tested.
+
 ## 0.26.0 — V26 (2026-12-16)
 - live model tool loop: model proposes tool calls, host disposes — sandbox-gated read/list/search, writes staged and commands held for owner approval, unknown tools denied, bounded steps, cancel, idempotency keys so resume never replays a write/command. `hostcode ai toolloop <goal> --trust [--approve]`, key from environment only via stdin config to system curl. Honest label: loop proven with scripted/fake transports; live provider call needs the owner's key and is not claimed tested.
 - GUI picker/manager wiring: one picker state (keyboard, mouse click, wheel scroll, filter) and one control state (slot selection fail-closed, manager summary) shared by CLI and GUI. `hostcode ai picker|manager`. X11 window now handles mouse click/wheel.
