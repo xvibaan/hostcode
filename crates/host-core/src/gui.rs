@@ -127,6 +127,32 @@ pub fn key_action(keysym: u32, state: u16) -> KeyAction {
     }
 }
 
+/// V26 mouse: what an X11 ButtonPress means for the editor.
+/// Buttons 4/5 are the wheel; button 1 is a click at (x, y).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MouseAction {
+    Click { x: i16, y: i16 },
+    ScrollUp,
+    ScrollDown,
+    Ignore,
+}
+
+/// Decode an X11 ButtonPress packet (event code 4): detail=button,
+/// event-x/event-y are signed 16-bit at offsets 24/26.
+pub fn mouse_action(pkt: &[u8]) -> MouseAction {
+    if pkt.len() < 32 || pkt[0] & 0x7f != 4 {
+        return MouseAction::Ignore;
+    }
+    let x = i16::from_le_bytes([pkt[24], pkt[25]]);
+    let y = i16::from_le_bytes([pkt[26], pkt[27]]);
+    match pkt[1] {
+        1 => MouseAction::Click { x, y },
+        4 => MouseAction::ScrollUp,
+        5 => MouseAction::ScrollDown,
+        _ => MouseAction::Ignore,
+    }
+}
+
 /// ImageText8 is Latin-1-ish; keep the frame ASCII-safe for the core font.
 pub fn ascii_frame_line(s: &str) -> String {
     s.chars()
@@ -402,7 +428,9 @@ mod x11 {
             r.extend_from_slice(&conn.root_visual.to_le_bytes());
             r.extend_from_slice(&mask.to_le_bytes());
             r.extend_from_slice(&0x001e_1e2eu32.to_le_bytes()); // bg (TrueColor)
-            r.extend_from_slice(&(1u32 | (1 << 15) | (1 << 17)).to_le_bytes());
+            // Event mask: KeyPress | ButtonPress (V26 mouse) |
+            // Exposure | StructureNotify.
+            r.extend_from_slice(&(1u32 | (1 << 2) | (1 << 15) | (1 << 17)).to_le_bytes());
             conn.send(&r)?;
         }
         // CreateGC: foreground, background, font
@@ -542,6 +570,33 @@ mod x11 {
                         return Ok(());
                     }
                 }
+                4 => {
+                    // V26 ButtonPress: wheel scrolls the cursor,
+                    // click moves it to the clicked row/column.
+                    if let Some(t) = wb.session.active_tab_mut() {
+                        match mouse_action(&pkt) {
+                            MouseAction::ScrollUp => t.buffer.move_up(),
+                            MouseAction::ScrollDown => t.buffer.move_down(),
+                            MouseAction::Click { x, y } => {
+                                if let Some(row) = crate::picker::row_at(y as i32, 14, 16) {
+                                    let cur = t.buffer.cursor();
+                                    for _ in cur.line..row {
+                                        t.buffer.move_down();
+                                    }
+                                    for _ in row..cur.line {
+                                        t.buffer.move_up();
+                                    }
+                                    t.buffer.move_home();
+                                    for _ in 0..((x.max(6) - 6) / 8) {
+                                        t.buffer.move_right();
+                                    }
+                                }
+                            }
+                            MouseAction::Ignore => {}
+                        }
+                    }
+                    draw(&mut conn, wb, width, height)?;
+                }
                 2 => {
                     // KeyPress: detail=keycode, state at offset 28.
                     let keycode = pkt[1];
@@ -606,13 +661,30 @@ pub fn run_gui(wb: &mut Workbench, self_test: bool) -> io::Result<()> {
 pub fn run_gui(_wb: &mut Workbench, _self_test: bool) -> io::Result<()> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "HostCode GUI is X11/Linux in V6; use `hostcode workbench` here",
+        "HostCode GUI window is X11/Linux; on Windows/macOS use `hostcode workbench` (native window not built yet)",
     ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mouse_packet_decoding() {
+        let mut pkt = vec![0u8; 32];
+        pkt[0] = 4;
+        pkt[1] = 1;
+        pkt[24..26].copy_from_slice(&100i16.to_le_bytes());
+        pkt[26..28].copy_from_slice(&46i16.to_le_bytes());
+        assert_eq!(mouse_action(&pkt), MouseAction::Click { x: 100, y: 46 });
+        pkt[1] = 4;
+        assert_eq!(mouse_action(&pkt), MouseAction::ScrollUp);
+        pkt[1] = 5;
+        assert_eq!(mouse_action(&pkt), MouseAction::ScrollDown);
+        pkt[0] = 2;
+        assert_eq!(mouse_action(&pkt), MouseAction::Ignore);
+        assert_eq!(mouse_action(&[4, 1]), MouseAction::Ignore);
+    }
 
     #[test]
     fn display_parsing() {

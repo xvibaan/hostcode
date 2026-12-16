@@ -24,6 +24,7 @@ pub mod terminal;
 pub mod theme;
 pub mod workbench;
 pub mod diff;
+pub mod picker;
 pub mod plugins;
 
 use std::fmt;
