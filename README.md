@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V25 (0.25.0)
+## Status: V26 (0.26.0)
+
+V26 adds **live model tool execution** (`hostcode ai toolloop <goal> --trust [--approve]`): the model proposes tool calls, the host disposes — sandbox-gated reads, writes staged and commands held for owner approval, unknown tools denied, bounded steps, idempotency keys so a resumed run never replays a write or command. Keys come from the environment only and reach system curl on stdin, never argv or logs. Honest label: the loop is proven with scripted/fake transports in tests; a live provider call needs your own API key and is not claimed as tested. V26 also wires **one picker/manager state** (keyboard, mouse click, wheel, filter; fail-closed slot selection) behind `hostcode ai picker|manager` and the X11 window's new mouse handling, reports the **render backend honestly** (`hostcode ai render`: CPU fallback with reason, GPU candidate-only, never claimed), and adds a **Windows/macOS/Linux CI matrix** that builds, tests, CLI-smokes and uploads the binary on all three OSes. Honest label: the graphical window is X11/Linux; on Windows/macOS the workbench shell is the interface until a native window backend is built and verified on hardware.
 
 V25 adds **manager dashboard summary**: Manager dashboard: one honest summary of missions, board, gate holds and health for the owner. Honest label: tested module, live GUI/model wiring is future work.
 

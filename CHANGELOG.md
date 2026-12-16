@@ -1,3 +1,9 @@
+## 0.26.0 — V26 (2026-12-16)
+- live model tool loop: model proposes tool calls, host disposes — sandbox-gated read/list/search, writes staged and commands held for owner approval, unknown tools denied, bounded steps, cancel, idempotency keys so resume never replays a write/command. `hostcode ai toolloop <goal> --trust [--approve]`, key from environment only via stdin config to system curl. Honest label: loop proven with scripted/fake transports; live provider call needs the owner's key and is not claimed tested.
+- GUI picker/manager wiring: one picker state (keyboard, mouse click, wheel scroll, filter) and one control state (slot selection fail-closed, manager summary) shared by CLI and GUI. `hostcode ai picker|manager`. X11 window now handles mouse click/wheel.
+- GPU/mouse honest fallback: render backend probe reports CPU fallback with the reason; GPU is candidate-only evidence, never claimed rendering. `hostcode ai render`.
+- Windows/macOS/Linux CI: GitHub Actions matrix builds, tests, CLI-smokes and uploads the binary on all three OSes. Honest label: graphical window is X11/Linux; Windows/macOS use the workbench shell until a native window is built and verified.
+
 ## 0.25.0 — V25 (2026-12-16)
 - manager dashboard summary: Manager dashboard: one honest summary of missions, board, gate holds and health for the owner.
 
