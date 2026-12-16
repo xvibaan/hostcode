@@ -11,6 +11,7 @@
 
 pub mod chat;
 pub mod sandbox;
+pub mod tooloop;
 pub mod transport;
 
 /// Redact anything that looks like a bearer/API secret from text that may
