@@ -14,6 +14,7 @@ pub mod gate;
 pub mod memory;
 pub mod release;
 pub mod doctor;
+pub mod control;
 pub mod dashboard;
 
 use std::sync::atomic::{AtomicBool, Ordering};
