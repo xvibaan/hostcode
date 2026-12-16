@@ -12,6 +12,7 @@ pub enum Pane {
     Explorer,
     Editor,
     Terminal,
+    Agent,
 }
 
 impl Pane {
@@ -20,6 +21,7 @@ impl Pane {
             Pane::Explorer => "explorer",
             Pane::Editor => "editor",
             Pane::Terminal => "terminal",
+            Pane::Agent => "agent",
         }
     }
 }
@@ -33,6 +35,8 @@ pub struct Workbench {
     pub show_explorer: bool,
     pub show_terminal: bool,
     pub terminal_lines: Vec<String>,
+    pub show_agent: bool,
+    pub agent_lines: Vec<String>,
 }
 
 const TERMINAL_CAP: usize = 200;
@@ -46,19 +50,22 @@ impl Workbench {
             show_explorer: true,
             show_terminal: true,
             terminal_lines: Vec::new(),
+            show_agent: false,
+            agent_lines: Vec::new(),
         }
     }
 
     /// Cycle focus through visible panes only.
     pub fn focus_next(&mut self) {
-        let order = [Pane::Explorer, Pane::Editor, Pane::Terminal];
+        let order = [Pane::Explorer, Pane::Editor, Pane::Terminal, Pane::Agent];
         let start = order.iter().position(|p| *p == self.focus).unwrap_or(1);
-        for step in 1..=3 {
-            let cand = order[(start + step) % 3];
+        for step in 1..=4 {
+            let cand = order[(start + step) % 4];
             let visible = match cand {
                 Pane::Explorer => self.show_explorer,
                 Pane::Editor => true,
                 Pane::Terminal => self.show_terminal,
+                Pane::Agent => self.show_agent,
             };
             if visible {
                 self.focus = cand;
@@ -81,6 +88,18 @@ impl Workbench {
         }
     }
 
+    pub fn toggle_agent(&mut self) {
+        self.show_agent = !self.show_agent;
+        if !self.show_agent && self.focus == Pane::Agent { self.focus = Pane::Editor; }
+    }
+    /// Agent pane lines are secret-redacted and capped like the terminal.
+    pub fn push_agent(&mut self, line: &str) {
+        for l in line.lines() { self.agent_lines.push(crate::redact_secrets(l)); }
+        if self.agent_lines.len() > TERMINAL_CAP {
+            let drop = self.agent_lines.len() - TERMINAL_CAP;
+            self.agent_lines.drain(..drop);
+        }
+    }
     pub fn push_terminal(&mut self, line: &str) {
         for l in line.lines() {
             self.terminal_lines.push(crate::redact_secrets(l));
@@ -133,7 +152,9 @@ impl Workbench {
         let term_h = if self.show_terminal { (height / 4).max(2) } else { 0 };
         let body_h = height - 2 - term_h; // tab bar + status bar
         let explorer_w = if self.show_explorer { (width / 4).clamp(12, 32) } else { 0 };
-        let editor_w = width - explorer_w - if explorer_w > 0 { 1 } else { 0 };
+        let agent_w = if self.show_agent { (width / 3).clamp(16, 40) } else { 0 };
+        let editor_w = width - explorer_w - agent_w
+            - if explorer_w > 0 { 1 } else { 0 } - if agent_w > 0 { 1 } else { 0 };
 
         let mut rows: Vec<String> = Vec::new();
         // Tab bar
@@ -155,6 +176,13 @@ impl Workbench {
             }
             let cell = editor.get(i).map(String::as_str).unwrap_or("");
             row.push_str(&fit(cell, editor_w));
+            if agent_w > 0 {
+                row.push('|');
+                let start = self.agent_lines.len().saturating_sub(body_h);
+                let cell = self.agent_lines.get(start + i).map(String::as_str).unwrap_or("");
+                let head = if i == 0 && cell.is_empty() { "agent: ai plan <goal>" } else { cell };
+                row.push_str(&fit(head, agent_w));
+            }
             rows.push(fit(&row, width));
         }
 
@@ -214,6 +242,17 @@ mod tests {
         }
         assert!(frame.contains("fn main()"));
         assert!(frame.contains("focus:editor"));
+    }
+
+    #[test]
+    fn agent_pane_renders_redacted() {
+        let mut w = wb();
+        w.toggle_agent();
+        w.push_agent("plan ready password=hunter2");
+        let frame = w.render_frame(100, 24);
+        assert!(frame.contains("plan ready"));
+        assert!(!frame.contains("hunter2"));
+        for r in frame.lines() { assert_eq!(r.chars().count(), 100); }
     }
 
     #[test]

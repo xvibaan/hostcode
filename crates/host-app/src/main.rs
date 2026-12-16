@@ -9,6 +9,7 @@
 //! V7: command palette + git status.
 //! V8: API-first agent foundation (host-ai-api).
 //! V9: provider catalog/router, mission loop, ai CLI.
+//! V10: agent pane in workbench + NDJSON agent API.
 //!
 //! Usage:
 //!   hostcode <file>            view a file with line numbers
@@ -47,7 +48,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.9.0 (V9)";
+const VERSION: &str = "hostcode 0.10.0 (V10)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -754,7 +755,7 @@ fn main() -> ExitCode {
 
 /// V9: API-first agent CLI. Keys from environment only, never printed.
 fn ai_cmd(args: &[String]) -> ExitCode {
-    use host_ai_api::{agent, local_tier, provider, tier_spec, thread_cap};
+    use host_ai_api::{agent, local_tier, ndjson, provider, tier_spec, thread_cap};
     match args.first().map(String::as_str) {
         Some("providers") => {
             for p in provider::CATALOG {
@@ -784,6 +785,14 @@ fn ai_cmd(args: &[String]) -> ExitCode {
             println!("edits are staged proposals; write/terminal need trust, nothing runs silently");
             ExitCode::SUCCESS
         }
-        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>"); ExitCode::FAILURE }
+        Some("ndjson") => {
+            let stdin = io::stdin();
+            for line in stdin.lock().lines() {
+                match line { Ok(l) => for ev in ndjson::handle(&l) { println!("{ev}"); },
+                             Err(_) => return ExitCode::FAILURE }
+            }
+            ExitCode::SUCCESS
+        }
+        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|ndjson"); ExitCode::FAILURE }
     }
 }

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/host-core", "crates/host-app", "crates/host-ai-api"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition = "2021"
 license = "MIT"
 authors = ["ViBAAN"]

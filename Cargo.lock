@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "host-ai-api"
-version = "0.9.0"
+version = "0.10.0"
 
 [[package]]
 name = "host-app"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "host-ai-api",
  "host-core",
@@ -16,4 +16,4 @@ dependencies = [
 
 [[package]]
 name = "host-core"
-version = "0.9.0"
+version = "0.10.0"

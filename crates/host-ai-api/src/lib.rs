@@ -2,6 +2,7 @@
 //! Cloud/API models primary; local model optional, sized to system.
 
 pub mod agent;
+pub mod ndjson;
 pub mod provider;
 
 use std::sync::atomic::{AtomicBool, Ordering};

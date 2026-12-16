@@ -8,7 +8,17 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V9 (0.9.0)
+## Status: V10 (0.10.0)
+
+V10 adds the **agent pane** to the workbench (fourth pane, focus
+cycling, secret-redacted capped lines; the X11 window draws the same
+frame) and a headless **NDJSON agent API** (`hostcode ai ndjson`:
+`ping` / `providers` / `models` / `plan` commands in, event lines
+out, unknown commands fail closed) so any frontend can drive the
+same agent core. Honest label: still no live provider call claimed;
+transport injection + fake-transport tests are the proof today.
+
+### What V9 adds
 
 V9 wires the agent core: a **provider catalog + router** (OpenAI,
 Gemini, Anthropic, Groq, OpenRouter via official HTTPS APIs with the

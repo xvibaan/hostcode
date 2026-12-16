@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — V10 (2026-12-16)
+
+- Agent pane in the workbench (toggle, focus cycle, redacted lines).
+- NDJSON agent API: `hostcode ai ndjson` ping/providers/models/plan,
+  unknown commands fail closed.
+
 ## 0.9.0 — V9 (2026-12-16)
 
 - Provider catalog/router: OpenAI, Gemini, Anthropic, Groq, OpenRouter
