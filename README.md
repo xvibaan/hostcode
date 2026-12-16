@@ -8,7 +8,16 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V13 (0.13.0)
+## Status: V14 (0.14.0)
+
+V14 adds the **agent runtime** (`hostcode ai run <goal>`): bounded
+step budget, cancel token checked every step, checkpoint/resume
+without replaying finished steps, event log and an honest proof
+card. The CLI runs read-only, so write/terminal steps block instead
+of pretending to execute. Honest label: runtime skeleton is real
+and tested; live model-driven tool execution is future work.
+
+### What V13 adds
 
 V13 adds the **inbuilt model slot** (`hostcode ai slots`): Host's own
 model gets a reserved slot that stays not-ready until its benchmark

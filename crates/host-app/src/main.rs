@@ -755,7 +755,8 @@ fn main() -> ExitCode {
 
 /// V9: API-first agent CLI. Keys from environment only, never printed.
 fn ai_cmd(args: &[String]) -> ExitCode {
-    use host_ai_api::{agent, local_tier, ndjson, provider, slot, tier_spec, thread_cap};
+    use host_ai_api::{agent, local_tier, ndjson, provider, runtime, slot, tier_spec, thread_cap,
+        CancelToken, TrustGate};
     match args.first().map(String::as_str) {
         Some("providers") => {
             for p in provider::CATALOG {
@@ -802,6 +803,18 @@ fn ai_cmd(args: &[String]) -> ExitCode {
             println!("host-inbuilt: apna model benchmark pass par hi ready hoga, abhi khali slot");
             ExitCode::SUCCESS
         }
-        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|ndjson|slots"); ExitCode::FAILURE }
+        Some("run") => {
+            // V14 runtime dry-run: read-only gate, so write/terminal steps
+            // block honestly instead of pretending to execute.
+            let goal = args[1..].join(" ");
+            if goal.trim().is_empty() { eprintln!("usage: hostcode ai run <goal>"); return ExitCode::FAILURE; }
+            let mut rt = runtime::Runtime::new(&goal, 10);
+            let state = rt.run(&TrustGate::read_only(), &CancelToken::new());
+            for e in &rt.events { println!("{e}"); }
+            println!("state={state:?} checkpoint={}", rt.checkpoint());
+            print!("{}", rt.proof().render());
+            ExitCode::SUCCESS
+        }
+        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|run <goal>|ndjson|slots"); ExitCode::FAILURE }
     }
 }

@@ -1,3 +1,6 @@
+## 0.14.0 — V14 (2026-12-16)
+- Agent runtime: bounded budget, cancel, checkpoint/resume, proof card, `hostcode ai run` read-only dry-run.
+
 ## 0.13.0 — V13 (2026-12-16)
 - Inbuilt model slot (hostcode ai slots), fail-closed picking, README sync.
 

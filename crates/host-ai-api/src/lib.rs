@@ -4,6 +4,7 @@
 pub mod agent;
 pub mod ndjson;
 pub mod provider;
+pub mod runtime;
 pub mod slot;
 
 use std::sync::atomic::{AtomicBool, Ordering};
