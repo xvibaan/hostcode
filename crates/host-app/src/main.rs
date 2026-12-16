@@ -5,6 +5,7 @@
 //! V3: syntax highlighting, trust-gated terminal, project-wide search.
 //! V4: LSP client — diagnostics, hover, go-to-definition, completion.
 //! V5: workbench shell (split views) + extension API with trust gates.
+//! V6: native graphical window (X11, zero dependencies).
 //!
 //! Usage:
 //!   hostcode <file>            view a file with line numbers
@@ -18,6 +19,7 @@
 //!   hostcode lsp <file> [line col] --trust -- <server...>  LSP session
 //!   hostcode workbench [file...]  split-view shell (explorer/editor/terminal)
 //!   hostcode ext check <manifest> [--trust]  validate + gate an extension
+//!   hostcode gui [file...]     graphical window (X11; --self-test proves it)
 //!   hostcode check <file>      print stats; exit non-zero if unreadable
 //!   hostcode --version
 
@@ -25,6 +27,7 @@ use host_core::config::Config;
 use host_core::explorer::{explore, render_tree, ExplorerOptions};
 use host_core::highlight::{highlight_line, Language};
 use host_core::extension::{self, Manifest, Permission};
+use host_core::gui;
 use host_core::lsp::{self, LspServer};
 use host_core::workbench::Workbench;
 use host_core::search::search_project;
@@ -36,7 +39,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.5.0 (V5)";
+const VERSION: &str = "hostcode 0.6.0 (V6)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -505,6 +508,32 @@ fn ext_check(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// V6: native graphical window over the workbench shell.
+fn gui_window(args: &[String]) -> ExitCode {
+    let self_test = args.iter().any(|a| a == "--self-test");
+    let mut wb = Workbench::new(PathBuf::from("."));
+    for f in args.iter().filter(|a| !a.starts_with("--")) {
+        match load(Path::new(f)) {
+            Ok(buf) => { wb.session.open(PathBuf::from(f), &buf.text()); }
+            Err(e) => {
+                eprintln!("error: cannot read {f}: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    if wb.session.tab_count() == 0 {
+        wb.session.open_untitled();
+    }
+    wb.push_terminal("HostCode GUI ready (Ctrl+S save, Ctrl+Q quit)");
+    match gui::run_gui(&mut wb, self_test) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cfg = load_config();
@@ -528,6 +557,7 @@ fn main() -> ExitCode {
             println!("       hostcode run --trust -- <cmd...>  (fail-closed without --trust)");
             println!("       hostcode lsp <file> [line col] --trust -- <server...>");
             println!("       hostcode workbench [file...] | hostcode ext check <manifest> [--trust]");
+            println!("       hostcode gui [file...]  (graphical window, X11)");
             ExitCode::SUCCESS
         }
         Some("explore") => {
@@ -634,6 +664,7 @@ fn main() -> ExitCode {
         Some("lsp") => lsp_session(&args[1..]),
         Some("workbench") => run(workbench(&args[1..], &cfg)),
         Some("ext") => ext_check(&args[1..]),
+        Some("gui") => gui_window(&args[1..]),
         Some("check") => match args.get(1) {
             Some(file) => match std::fs::read_to_string(file) {
                 Ok(text) => {

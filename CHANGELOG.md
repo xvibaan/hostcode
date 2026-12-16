@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — V6 (2026-12-16)
+
+- Native graphical window: original zero-dependency X11 protocol client
+  (Unix socket, MIT-MAGIC-COOKIE-1 auth), workbench drawn in a real
+  window, keyboard editing, Ctrl+S save, Ctrl+Q/Esc quit, resize
+  redraw, WM_DELETE_WINDOW honoured. Linux/X11 (XWayland) label.
+- CLI: `gui [file...]`, `gui --self-test` (map+draw+zero-X-error proof).
+  67 tests passing; Xvfb self-test expose=yes, x-errors=0.
+
 ## 0.5.0 — V5 (2026-12-16)
 
 - Workbench shell: split views (explorer/editor/terminal/status bar),

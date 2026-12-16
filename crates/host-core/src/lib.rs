@@ -6,11 +6,13 @@
 //! V3: syntax highlighting, trust-gated integrated terminal, project search.
 //! V4: LSP client (diagnostics, hover, definition, completion), trust-gated.
 //! V5: workbench shell (split views) + extension API with trust gates.
+//! V6: native graphical window (original zero-dependency X11 client).
 //! No third-party dependencies.
 
 pub mod config;
 pub mod explorer;
 pub mod extension;
+pub mod gui;
 pub mod highlight;
 pub mod lsp;
 pub mod search;

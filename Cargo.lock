@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "host-app"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "host-core",
 ]
 
 [[package]]
 name = "host-core"
-version = "0.5.0"
+version = "0.6.0"

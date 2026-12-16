@@ -8,14 +8,24 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V5 (0.5.0)
+## Status: V6 (0.6.0)
 
-V5 adds a split-view workbench shell (explorer / editor / terminal /
-status bar) and an extension API with trust gates on top of V4. Honest
-label: the shell renders in the terminal today; a native graphical
-window is future work, not claimed here.
+V6 adds a **native graphical window**: HostCode speaks the X11 protocol
+directly (original zero-dependency client, MIT-MAGIC-COOKIE auth from
+`~/.Xauthority`), draws the workbench (explorer / editor / terminal /
+status bar) in a real window, and edits with the keyboard — arrows,
+Backspace/Delete, Home/End, Ctrl+S save, Ctrl+Q / Esc quit, window
+resize redraws, WM close button honoured. Honest label: Linux/X11
+(or XWayland) today; the frame is text-rendered with the X core font,
+not a GPU UI. `hostcode gui [file...]`, `hostcode gui --self-test`
+maps + draws + verifies zero X errors (CI proof under Xvfb).
 
 ### What V5 adds
+
+V5 added a split-view workbench shell (explorer / editor / terminal /
+status bar) and an extension API with trust gates on top of V4.
+
+
 
 - **Workbench shell**: split views — file explorer, tabbed editor,
   terminal pane and status bar in one frame; focus cycling and pane
