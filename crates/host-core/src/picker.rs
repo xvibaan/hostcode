@@ -125,9 +125,27 @@ impl RenderBackend {
 }
 
 /// Pure decision from probe evidence, so tests need no hardware.
+/// Linux wrapper kept for compatibility.
 pub fn decide_backend(gpu_opt_in: bool, dri_present: bool, display_present: bool) -> RenderBackend {
+    decide_backend_for_os("linux", gpu_opt_in, dri_present, display_present)
+}
+
+/// Platform-aware decision: /dev/dri is Linux evidence only; on
+/// Windows/macOS the honest reason is that no GPU path is built,
+/// not a missing Linux device node.
+pub fn decide_backend_for_os(
+    os: &str,
+    gpu_opt_in: bool,
+    dri_present: bool,
+    display_present: bool,
+) -> RenderBackend {
     if !display_present {
         return RenderBackend::CpuFallback { reason: "no display".into() };
+    }
+    if os != "linux" {
+        return RenderBackend::CpuFallback {
+            reason: format!("no GPU render path built for {os} yet"),
+        };
     }
     if gpu_opt_in && dri_present {
         return RenderBackend::GpuCandidate { evidence: "/dev/dri present, HOSTCODE_GPU=1".into() };
@@ -149,7 +167,7 @@ pub fn probe_backend() -> RenderBackend {
         || std::env::var_os("WAYLAND_DISPLAY").is_some()
         || cfg!(windows)
         || cfg!(target_os = "macos");
-    decide_backend(opt_in, dri, display)
+    decide_backend_for_os(std::env::consts::OS, opt_in, dri, display)
 }
 
 #[cfg(test)]
@@ -216,5 +234,11 @@ mod tests {
         assert!(decide_backend(true, true, true).label().contains("not built/verified"));
         assert!(decide_backend(false, false, false).label().contains("no display"));
         assert!(decide_backend(false, true, true).label().contains("not opted in"));
+        // Windows/macOS must not blame a missing Linux /dev/dri node.
+        for os in ["windows", "macos"] {
+            let l = decide_backend_for_os(os, true, false, true).label();
+            assert!(l.contains("CPU fallback") && l.contains(os), "{l}");
+            assert!(!l.contains("/dev/dri"), "{l}");
+        }
     }
 }

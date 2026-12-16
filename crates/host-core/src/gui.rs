@@ -182,7 +182,7 @@ pub fn encode_image_text(drawable: u32, gc: u32, x: i16, y: i16, text: &str) -> 
     out
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 mod x11 {
     use super::*;
     use std::io::{Read, Write};
@@ -651,13 +651,27 @@ mod x11 {
     }
 }
 
+/// Which window backend this build actually has. Pure, so doctor/CLI
+/// and tests agree; never claims a native window that is not built.
+pub fn gui_backend_label() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "gui: X11 window (Linux; Wayland needs XWayland/DISPLAY)"
+    } else if cfg!(windows) {
+        "gui: no native window yet (Windows: use `hostcode workbench`)"
+    } else if cfg!(target_os = "macos") {
+        "gui: no native window yet (macOS: use `hostcode workbench`)"
+    } else {
+        "gui: no native window yet (use `hostcode workbench`)"
+    }
+}
+
 /// Open the graphical window. `self_test` maps + draws + exits (CI proof).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn run_gui(wb: &mut Workbench, self_test: bool) -> io::Result<()> {
     x11::run_gui(wb, self_test)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(target_os = "linux"))]
 pub fn run_gui(_wb: &mut Workbench, _self_test: bool) -> io::Result<()> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
@@ -668,6 +682,16 @@ pub fn run_gui(_wb: &mut Workbench, _self_test: bool) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gui_backend_label_honest_per_os() {
+        let l = gui_backend_label();
+        if cfg!(target_os = "linux") {
+            assert!(l.contains("X11"));
+        } else {
+            assert!(l.contains("no native window yet"), "{l}");
+        }
+    }
 
     #[test]
     fn mouse_packet_decoding() {
