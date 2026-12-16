@@ -9,6 +9,7 @@ pub mod slot;
 pub mod manager;
 pub mod verify;
 pub mod context;
+pub mod board;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

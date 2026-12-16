@@ -1,3 +1,6 @@
+## 0.19.0 — V19 (2026-12-16)
+- task board, no loop: Task board: tasks stay open until verified solved; only one active round at a time, never a loop.
+
 ## 0.18.0 — V18 (2026-12-16)
 - context packer with budget: Context packer: priority items packed under a hard character budget, secrets redacted before anything leaves.
 
