@@ -4,6 +4,7 @@
 //! V2: file explorer, multi-buffer tab sessions, config and themes.
 //! V3: syntax highlighting, trust-gated terminal, project-wide search.
 //! V4: LSP client — diagnostics, hover, go-to-definition, completion.
+//! V5: workbench shell (split views) + extension API with trust gates.
 //!
 //! Usage:
 //!   hostcode <file>            view a file with line numbers
@@ -15,13 +16,17 @@
 //!   hostcode search <q> [dir]  project-wide literal search
 //!   hostcode run --trust -- <cmd...>  run a command (trusted workspace only)
 //!   hostcode lsp <file> [line col] --trust -- <server...>  LSP session
+//!   hostcode workbench [file...]  split-view shell (explorer/editor/terminal)
+//!   hostcode ext check <manifest> [--trust]  validate + gate an extension
 //!   hostcode check <file>      print stats; exit non-zero if unreadable
 //!   hostcode --version
 
 use host_core::config::Config;
 use host_core::explorer::{explore, render_tree, ExplorerOptions};
 use host_core::highlight::{highlight_line, Language};
+use host_core::extension::{self, Manifest, Permission};
 use host_core::lsp::{self, LspServer};
+use host_core::workbench::Workbench;
 use host_core::search::search_project;
 use host_core::session::Session;
 use host_core::terminal::run_in_workspace;
@@ -31,7 +36,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.4.0 (V4)";
+const VERSION: &str = "hostcode 0.5.0 (V5)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -368,6 +373,138 @@ fn lsp_session(args: &[String]) -> ExitCode {
     }
 }
 
+
+/// V5: split-view workbench shell. Commands: open <file> | tab <n> |
+/// focus | explorer | terminal | insert <text> | save | show | quit
+fn workbench(files: &[String], cfg: &Config) -> io::Result<()> {
+    let mut wb = Workbench::new(PathBuf::from("."));
+    for f in files {
+        let buf = load(Path::new(f))?;
+        wb.session.open(PathBuf::from(f), &buf.text());
+    }
+    if wb.session.tab_count() == 0 {
+        wb.session.open_untitled();
+    }
+    wb.push_terminal("HostCode workbench ready (zero telemetry)");
+    println!("{VERSION} — workbench");
+    println!("commands: open <file> | tab <n> | focus | explorer | terminal | insert <text> | save | show | quit");
+    println!("{}", wb.render_frame(100, 28));
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    loop {
+        print!("workbench> ");
+        stdout.flush()?;
+        let Some((cmd, rest)) = read_command(&stdin)? else { break };
+        match cmd.as_str() {
+            "quit" | "q" | "exit" => break,
+            "show" => println!("{}", wb.render_frame(100, 28)),
+            "focus" => {
+                wb.focus_next();
+                println!("{}", wb.render_frame(100, 28));
+            }
+            "explorer" => {
+                wb.toggle_explorer();
+                println!("{}", wb.render_frame(100, 28));
+            }
+            "terminal" => {
+                wb.toggle_terminal();
+                println!("{}", wb.render_frame(100, 28));
+            }
+            "open" if !rest.is_empty() => {
+                let buf = load(Path::new(&rest))?;
+                wb.session.open(PathBuf::from(&rest), &buf.text());
+                println!("{}", wb.render_frame(100, 28));
+            }
+            "tab" => {
+                let n: usize = rest.trim().parse().unwrap_or(0);
+                if n >= 1 {
+                    wb.session.switch(n - 1);
+                }
+                println!("{}", wb.render_frame(100, 28));
+            }
+            "insert" => {
+                if let Some(t) = wb.session.active_tab_mut() {
+                    t.buffer.insert_text(&rest);
+                }
+                println!("{}", wb.render_frame(100, 28));
+            }
+            "save" => {
+                let saved = match wb.session.active_tab_mut() {
+                    Some(t) => match t.path.clone() {
+                        Some(path) => {
+                            std::fs::write(&path, t.buffer.text())?;
+                            t.buffer.mark_saved();
+                            Some(path)
+                        }
+                        None => None,
+                    },
+                    None => None,
+                };
+                match saved {
+                    Some(path) => wb.push_terminal(&format!("saved {}", path.display())),
+                    None => wb.push_terminal("untitled tab: nothing to save"),
+                }
+                println!("{}", wb.render_frame(100, 28));
+            }
+            "" => {}
+            other => println!("unknown command: {}", redact_secrets(other)),
+        }
+        let _ = cfg;
+    }
+    Ok(())
+}
+
+/// V5: validate an extension manifest and show the trust-gate verdict.
+fn ext_check(args: &[String]) -> ExitCode {
+    let (Some(cmd), Some(path)) = (args.first(), args.get(1)) else {
+        eprintln!("usage: hostcode ext check <manifest> [--trust]");
+        return ExitCode::FAILURE;
+    };
+    if cmd != "check" {
+        eprintln!("usage: hostcode ext check <manifest> [--trust]");
+        return ExitCode::FAILURE;
+    }
+    let trusted = args.iter().any(|a| a == "--trust");
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: cannot read {path}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let manifest = match Manifest::parse(&text) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("invalid manifest: {}", redact_secrets(&e));
+            return ExitCode::FAILURE;
+        }
+    };
+    println!(
+        "extension {} {} by {}",
+        manifest.name, manifest.version, manifest.publisher
+    );
+    let mut ws = Workspace::new(PathBuf::from("."));
+    if trusted {
+        ws.grant_trust();
+    }
+    match extension::activate(&ws, &manifest) {
+        Ok(()) => println!("activate: allowed (trusted workspace)"),
+        Err(e) => println!("activate: blocked — {e}"),
+    }
+    for p in [
+        Permission::FsRead,
+        Permission::FsWrite,
+        Permission::Terminal,
+        Permission::Network,
+    ] {
+        match extension::check(&ws, &manifest, p) {
+            Ok(()) => println!("{}: allowed", p.name()),
+            Err(e) => println!("{}: denied — {e}", p.name()),
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cfg = load_config();
@@ -390,6 +527,7 @@ fn main() -> ExitCode {
             println!("       hostcode highlight <file> | hostcode search <query> [dir]");
             println!("       hostcode run --trust -- <cmd...>  (fail-closed without --trust)");
             println!("       hostcode lsp <file> [line col] --trust -- <server...>");
+            println!("       hostcode workbench [file...] | hostcode ext check <manifest> [--trust]");
             ExitCode::SUCCESS
         }
         Some("explore") => {
@@ -494,6 +632,8 @@ fn main() -> ExitCode {
             }
         }
         Some("lsp") => lsp_session(&args[1..]),
+        Some("workbench") => run(workbench(&args[1..], &cfg)),
+        Some("ext") => ext_check(&args[1..]),
         Some("check") => match args.get(1) {
             Some(file) => match std::fs::read_to_string(file) {
                 Ok(text) => {

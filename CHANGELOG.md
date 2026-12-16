@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — V5 (2026-12-16)
+
+- Workbench shell: split views (explorer/editor/terminal/status bar),
+  focus cycling, pane toggles, capped + secret-redacted terminal pane.
+  Terminal-rendered shell core; native graphical window not claimed.
+- Extension API: `hostcode-ext` manifests, declared permissions,
+  activation + capability checks fail-closed behind workspace trust,
+  network never granted, unknown permissions reject the manifest.
+- CLI: `workbench`, `ext check` commands. 62 tests passing.
+
 ## 0.4.0 — V4 (2026-12-16)
 
 - LSP client: zero-dependency JSON + JSON-RPC framing, initialize/didOpen,

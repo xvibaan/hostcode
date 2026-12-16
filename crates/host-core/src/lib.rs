@@ -5,16 +5,19 @@
 //! V2: file explorer, multi-buffer tab sessions, config, themes.
 //! V3: syntax highlighting, trust-gated integrated terminal, project search.
 //! V4: LSP client (diagnostics, hover, definition, completion), trust-gated.
+//! V5: workbench shell (split views) + extension API with trust gates.
 //! No third-party dependencies.
 
 pub mod config;
 pub mod explorer;
+pub mod extension;
 pub mod highlight;
 pub mod lsp;
 pub mod search;
 pub mod session;
 pub mod terminal;
 pub mod theme;
+pub mod workbench;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};

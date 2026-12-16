@@ -8,12 +8,25 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V4 (0.4.0)
+## Status: V5 (0.5.0)
 
-V4 adds an LSP client (diagnostics, hover, go-to-definition, completion)
-with trust-gated language-server launch on top of V3. It is honest about
-what it is: a terminal-first editor core, not yet a graphical IDE
-(that is V5).
+V5 adds a split-view workbench shell (explorer / editor / terminal /
+status bar) and an extension API with trust gates on top of V4. Honest
+label: the shell renders in the terminal today; a native graphical
+window is future work, not claimed here.
+
+### What V5 adds
+
+- **Workbench shell**: split views — file explorer, tabbed editor,
+  terminal pane and status bar in one frame; focus cycling and pane
+  toggles; terminal output capped and secret-redacted.
+- **Extension API with trust gates**: `hostcode-ext` manifests declare
+  permissions (`fs.read`, `fs.write`, `terminal`); activation and every
+  capability are blocked in an untrusted workspace, undeclared
+  permissions are denied, `network` is never granted, unknown
+  permissions/keys reject the manifest.
+- **CLI**: `hostcode workbench [file...]`,
+  `hostcode ext check <manifest> [--trust]`.
 
 ### What V4 adds
 
@@ -79,6 +92,8 @@ cargo run --release -- highlight src/main.rs  # syntax-highlighted view
 cargo run --release -- search TODO .          # project-wide search
 cargo run --release -- run --trust -- cargo test  # trusted terminal
 cargo run --release -- lsp src/main.rs 1 4 --trust -- rust-analyzer  # LSP session
+cargo run --release -- workbench src/main.rs  # split-view shell
+cargo run --release -- ext check hostcode-ext --trust  # extension gate check
 cargo run --release -- check path/to/file.rs  # lines / words / chars
 cargo run --release -- --version
 ```
@@ -98,7 +113,8 @@ cargo test
 - **V2** — file explorer, tabs, multi-buffer sessions, config and themes. ✅ shipped (0.2.0)
 - **V3** — syntax highlighting, integrated terminal, project-wide search. ✅ shipped (0.3.0)
 - **V4** — LSP client (diagnostics, hover, go-to-definition, completion) with trust-gated servers. ✅ shipped (0.4.0)
-- **V5** — graphical shell, split views, extension API with trust gates.
+- **V5** — workbench shell (split views), extension API with trust gates. ✅ shipped (0.5.0)
+- **Next** — native graphical window on the same shell core; not claimed yet.
 
 Each version ships only when its tests pass; claims in this README describe
 only what is implemented and verified.
@@ -124,12 +140,13 @@ Rust binary using only the standard library.
 
 **Does it send telemetry?** No telemetry, no accounts, no tracking.
 
-**What works today?** V4 (0.4.0): buffer engine, undo/redo, find/replace,
+**What works today?** V5 (0.5.0): buffer engine, undo/redo, find/replace,
 fail-closed workspace trust, path guard, secret redaction, CLI editor,
 file explorer, multi-buffer tab sessions, config, themes, syntax
-highlighting, trust-gated terminal, project-wide search and an LSP
-client with trust-gated server launch.
-The graphical shell is planned for V5 — see the roadmap above.
+highlighting, trust-gated terminal, project-wide search, an LSP client
+with trust-gated server launch, a split-view workbench shell and an
+extension API with trust gates. A native graphical window is future
+work — see the roadmap above.
 
 
 ## More open-source projects by ViBAAN
