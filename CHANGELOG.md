@@ -1,3 +1,6 @@
+## 0.25.0 — V25 (2026-12-16)
+- manager dashboard summary: Manager dashboard: one honest summary of missions, board, gate holds and health for the owner.
+
 ## 0.24.0 — V24 (2026-12-16)
 - doctor diagnostics: Doctor diagnostics: labelled health checks (pass/warn/fail) with an honest summary, never a fake all-green.
 

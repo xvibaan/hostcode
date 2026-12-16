@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V24 (0.24.0)
+## Status: V25 (0.25.0)
+
+V25 adds **manager dashboard summary**: Manager dashboard: one honest summary of missions, board, gate holds and health for the owner. Honest label: tested module, live GUI/model wiring is future work.
 
 V24 adds **doctor diagnostics**: Doctor diagnostics: labelled health checks (pass/warn/fail) with an honest summary, never a fake all-green. Honest label: tested module, live GUI/model wiring is future work.
 
