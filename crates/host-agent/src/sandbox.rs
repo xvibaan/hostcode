@@ -222,11 +222,13 @@ impl Sandbox {
                     continue;
                 }
                 let Ok(text) = std::fs::read_to_string(&path) else { continue };
+                // Report paths with forward slashes on every OS so search
+                // output (and anything parsing it) is identical on Windows.
                 let rel = path
                     .strip_prefix(&self.root)
                     .unwrap_or(&path)
                     .to_string_lossy()
-                    .into_owned();
+                    .replace('\\', "/");
                 for (i, line) in text.lines().enumerate() {
                     if line.contains(needle) {
                         matches.push(format!(
@@ -464,7 +466,8 @@ mod tests {
         let sb = Sandbox::new(&root, true, all_caps()).unwrap();
         let hits = sb.search_text("println").unwrap();
         assert_eq!(hits.len(), 1);
-        assert!(hits[0].starts_with("src/main.rs:1:"));
+        assert!(hits[0].starts_with("src/main.rs:1:"), "hit: {}", hits[0]);
+        assert!(!hits[0].contains('\\'), "path must use forward slashes: {}", hits[0]);
         assert!(sb.search_text("sk-1234").unwrap().is_empty()); // .env never searched
         let names = sb.list_dir("").unwrap();
         assert!(names.contains(&"src/".to_string()));

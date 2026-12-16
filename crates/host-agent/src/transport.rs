@@ -410,6 +410,54 @@ mod tests {
         ));
     }
 
+    /// Real CurlTransport against a loopback HTTP server: proves the
+    /// spawn + stdin-config + status-split + secret-header path end to
+    /// end without any provider key or external network. Skips (does
+    /// not fake-pass) when curl is absent on the machine.
+    #[test]
+    fn curl_round_trip_loopback() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        if Command::new("curl").arg("--version").output().is_err() {
+            eprintln!("skip: curl not present");
+            return;
+        }
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut got = Vec::new();
+            let mut buf = [0u8; 1024];
+            loop {
+                match sock.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        got.extend_from_slice(&buf[..n]);
+                        if String::from_utf8_lossy(&got).contains("\"ping\"") { break; }
+                    }
+                    Err(_) => break,
+                }
+            }
+            let body = "{\"choices\":[{\"message\":{\"content\":\"pong\"}}]}";
+            let _ = sock.write_all(format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(), body).as_bytes());
+            String::from_utf8_lossy(&got).into_owned()
+        });
+        std::env::set_var("HOSTCODE_TEST_KEY", "test-only-not-a-real-key");
+        let t = CurlTransport::new(true);
+        let mut r = req(&format!("http://127.0.0.1:{port}/v1/chat/completions"));
+        r.body = "{\"ping\":1}".into();
+        let resp = t.send(&r).expect("loopback curl round trip");
+        std::env::remove_var("HOSTCODE_TEST_KEY");
+        assert_eq!(resp.status, 200);
+        assert!(resp.body.contains("pong"), "{}", resp.body);
+        let seen = server.join().unwrap();
+        assert!(seen.contains("POST /v1/chat/completions"), "{seen}");
+        assert!(seen.contains("Authorization: Bearer test-only-not-a-real-key"), "{seen}");
+    }
+
     struct Fake {
         statuses: RefCell<Vec<u16>>,
     }
