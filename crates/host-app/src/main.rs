@@ -48,7 +48,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.25.0 (V25)";
+const VERSION: &str = "hostcode 0.26.0 (V26)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -612,6 +612,8 @@ fn main() -> ExitCode {
             println!("       hostcode gui [file...]  (graphical window, X11)");
             println!("       hostcode palette [query] | hostcode git status --trust");
             println!("       hostcode ai providers | hostcode ai models | hostcode ai plan <goal>");
+            println!("       hostcode ai picker | hostcode ai manager | hostcode ai render");
+            println!("       hostcode ai toolloop <goal> --trust [--approve]  (live model tools, key from env)");
             ExitCode::SUCCESS
         }
         Some("explore") => {
@@ -815,6 +817,72 @@ fn ai_cmd(args: &[String]) -> ExitCode {
             print!("{}", rt.proof().render());
             ExitCode::SUCCESS
         }
-        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|run <goal>|ndjson|slots"); ExitCode::FAILURE }
+        Some("picker") => {
+            // V26: same picker state the GUI uses, honest readiness.
+            let state = host_ai_api::control::ControlState::new();
+            let mut picker = host_core::picker::Picker::new(state.picker_items(), 8);
+            if let Some(q) = args.get(1) { picker.set_filter(q); }
+            print!("{}", picker.render());
+            println!("select with: hostcode ai picker <filter>; unready slots cannot be selected");
+            ExitCode::SUCCESS
+        }
+        Some("manager") => {
+            let state = host_ai_api::control::ControlState::new();
+            print!("{}", state.render_manager());
+            ExitCode::SUCCESS
+        }
+        Some("render") => {
+            println!("{}", host_core::picker::probe_backend().label());
+            ExitCode::SUCCESS
+        }
+        Some("toolloop") => {
+            // V26 live model-driven tool execution. Fail-closed:
+            // needs --trust, key from environment only (never
+            // printed), writes/commands held unless --approve.
+            let trusted = args.iter().any(|a| a == "--trust");
+            let approve = args.iter().any(|a| a == "--approve");
+            let goal = args[1..].iter()
+                .filter(|a| !a.starts_with("--"))
+                .cloned().collect::<Vec<_>>().join(" ");
+            if goal.trim().is_empty() {
+                eprintln!("usage: hostcode ai toolloop <goal> --trust [--approve]");
+                return ExitCode::FAILURE;
+            }
+            if !trusted {
+                eprintln!("blocked: workspace not trusted; pass --trust to allow model tools");
+                return ExitCode::FAILURE;
+            }
+            use host_agent::chat::ChatConfig;
+            use host_agent::sandbox::{Capabilities, Sandbox};
+            use host_agent::tooloop::{run_loop, Executor, LiveTurn};
+            use host_agent::transport::CurlTransport;
+            let cfg = if std::env::var_os("OPENAI_API_KEY").is_some() {
+                ChatConfig::openai("gpt-4o-mini")
+            } else if std::env::var_os("GEMINI_API_KEY").is_some() {
+                ChatConfig::gemini("gemini-2.0-flash")
+            } else if std::env::var_os("ANTHROPIC_API_KEY").is_some() {
+                ChatConfig::anthropic("claude-3-5-haiku-latest")
+            } else {
+                eprintln!("no provider key in environment (OPENAI_API_KEY/GEMINI_API_KEY/ANTHROPIC_API_KEY); nothing sent");
+                return ExitCode::FAILURE;
+            };
+            let sandbox = match Sandbox::new(".", true, Capabilities { read: true, write: true, run: true }) {
+                Ok(s) => s,
+                Err(e) => { eprintln!("error: {e}"); return ExitCode::FAILURE; }
+            };
+            let approver = |summary: &str| {
+                println!("approval {}: {summary}", if approve { "granted by --approve" } else { "held (pass --approve to allow)" });
+                approve
+            };
+            let mut executor = Executor::new(sandbox, &approver);
+            let mut live = LiveTurn { transport: CurlTransport::new(true), cfg };
+            let cancel = std::sync::atomic::AtomicBool::new(false);
+            let report = run_loop(&mut live, &mut executor, &goal, 12, &cancel);
+            for e in &report.events { println!("{e}"); }
+            println!("state={:?} steps={} checkpoint={}", report.state, report.steps, executor.checkpoint());
+            if !report.final_text.is_empty() { println!("{}", redact_secrets(&report.final_text)); }
+            ExitCode::SUCCESS
+        }
+        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|run <goal>|ndjson|slots|picker|manager|render|toolloop <goal> --trust [--approve]"); ExitCode::FAILURE }
     }
 }
