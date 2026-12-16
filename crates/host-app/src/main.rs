@@ -612,7 +612,7 @@ fn main() -> ExitCode {
             println!("       hostcode gui [file...]  (graphical window, X11)");
             println!("       hostcode palette [query] | hostcode git status --trust");
             println!("       hostcode ai providers | hostcode ai models | hostcode ai plan <goal>");
-            println!("       hostcode ai picker | hostcode ai manager | hostcode ai render");
+            println!("       hostcode ai picker | hostcode ai manager | hostcode ai render | hostcode ai doctor");
             println!("       hostcode ai toolloop <goal> --trust [--approve]  (live model tools, key from env)");
             ExitCode::SUCCESS
         }
@@ -835,6 +835,44 @@ fn ai_cmd(args: &[String]) -> ExitCode {
             println!("{}", host_core::picker::probe_backend().label());
             ExitCode::SUCCESS
         }
+        Some("doctor") => {
+            // Preflight, no network, no secret values: is a live
+            // provider call even possible from this machine?
+            use host_ai_api::doctor::{Doctor, Health};
+            let mut d = Doctor::new();
+            match std::process::Command::new("curl").arg("--version").output() {
+                Ok(o) if o.status.success() => {
+                    let v = String::from_utf8_lossy(&o.stdout);
+                    d.check("curl", Health::Pass,
+                        v.lines().next().unwrap_or("curl present"));
+                }
+                _ => d.check("curl", Health::Fail,
+                    "system curl not found; live provider calls impossible"),
+            }
+            let configured: Vec<&str> = provider::CATALOG.iter()
+                .filter(|p| !p.local && provider::is_configured(p))
+                .map(|p| p.id).collect();
+            if configured.is_empty() {
+                d.check("provider-key", Health::Warn,
+                    "no cloud key in environment (names: OPENAI_API_KEY/GEMINI_API_KEY/ANTHROPIC_API_KEY/GROQ_API_KEY/OPENROUTER_API_KEY); live call not tested, nothing sent");
+            } else {
+                d.check("provider-key", Health::Pass,
+                    &format!("key present for: {} (value never shown)", configured.join(", ")));
+            }
+            d.check("route", Health::Pass,
+                &provider::route().iter().map(|p| p.id).collect::<Vec<_>>().join(" -> "));
+            let inbuilt = slot::default_slots().into_iter()
+                .find(|x| x.id == "host-inbuilt").unwrap();
+            d.check("host-inbuilt", if inbuilt.ready { Health::Pass } else { Health::Warn },
+                if inbuilt.ready { "ready" }
+                else { "slot not ready: needs 180/180 benchmark + owner approval" });
+            d.check("render", Health::Warn,
+                &host_core::picker::probe_backend().label());
+            d.check("gui", if cfg!(target_os = "linux") { Health::Pass } else { Health::Warn },
+                host_core::gui::gui_backend_label());
+            print!("{}", d.report());
+            if d.healthy() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
         Some("toolloop") => {
             // V26 live model-driven tool execution. Fail-closed:
             // needs --trust, key from environment only (never
@@ -883,6 +921,6 @@ fn ai_cmd(args: &[String]) -> ExitCode {
             if !report.final_text.is_empty() { println!("{}", redact_secrets(&report.final_text)); }
             ExitCode::SUCCESS
         }
-        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|run <goal>|ndjson|slots|picker|manager|render|toolloop <goal> --trust [--approve]"); ExitCode::FAILURE }
+        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>|run <goal>|ndjson|slots|picker|manager|render|doctor|toolloop <goal> --trust [--approve]"); ExitCode::FAILURE }
     }
 }
