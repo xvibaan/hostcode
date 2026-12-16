@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V14 (0.14.0)
+## Status: V15 (0.15.0)
+
+V15 adds **manager and bounded parallel teams**: Manager allocates missions to teams (at least two agents per team), bounded parallel slots, no auto-start of the next round. Honest label: tested module, live GUI/model wiring is future work.
 
 V14 adds the **agent runtime** (`hostcode ai run <goal>`): bounded
 step budget, cancel token checked every step, checkpoint/resume

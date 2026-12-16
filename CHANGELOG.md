@@ -1,3 +1,6 @@
+## 0.15.0 — V15 (2026-12-16)
+- manager and bounded parallel teams: Manager allocates missions to teams (at least two agents per team), bounded parallel slots, no auto-start of the next round.
+
 ## 0.14.0 — V14 (2026-12-16)
 - Agent runtime: bounded budget, cancel, checkpoint/resume, proof card, `hostcode ai run` read-only dry-run.
 

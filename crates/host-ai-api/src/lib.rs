@@ -6,6 +6,7 @@ pub mod ndjson;
 pub mod provider;
 pub mod runtime;
 pub mod slot;
+pub mod manager;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
