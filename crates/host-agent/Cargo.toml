@@ -1,0 +1,7 @@
+[package]
+name = "host-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "HostCode agent runtime: trust-gated live transport, chat client, sandboxed tools. Zero dependencies."

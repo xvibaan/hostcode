@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 — V11 (2026-12-16)
+
+- Live provider transport: new `host-agent` crate (zero dependencies).
+  HTTPS via the system `curl` binary, workspace-trust gated, host
+  allowlist, plain HTTP only to 127.0.0.1, no shell, no redirects,
+  timeout/response caps. API secret read from the environment at call
+  time and passed to curl on stdin — never in argv, logs or Debug.
+- Chat client for OpenAI-compatible, Anthropic, Gemini and local
+  Ollama shapes; bounded retry on 429/5xx only; reply extraction
+  fail-closed. 11 new tests; local live-transport smoke verified.
+
 ## 0.10.0 — V10 (2026-12-16)
 
 - Agent pane in the workbench (toggle, focus cycle, redacted lines).
