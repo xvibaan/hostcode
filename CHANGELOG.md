@@ -1,3 +1,6 @@
+## 0.20.0 — V20 (2026-12-16)
+- approval gate policy: Approval gate: read-only work allowed, writes held for approval, payment/secret/publish always held, unknown denied.
+
 ## 0.19.0 — V19 (2026-12-16)
 - task board, no loop: Task board: tasks stay open until verified solved; only one active round at a time, never a loop.
 

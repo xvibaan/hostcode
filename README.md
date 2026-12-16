@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V19 (0.19.0)
+## Status: V20 (0.20.0)
+
+V20 adds **approval gate policy**: Approval gate: read-only work allowed, writes held for approval, payment/secret/publish always held, unknown denied. Honest label: tested module, live GUI/model wiring is future work.
 
 V19 adds **task board, no loop**: Task board: tasks stay open until verified solved; only one active round at a time, never a loop. Honest label: tested module, live GUI/model wiring is future work.
 

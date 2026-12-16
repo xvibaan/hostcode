@@ -10,6 +10,7 @@ pub mod manager;
 pub mod verify;
 pub mod context;
 pub mod board;
+pub mod gate;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
