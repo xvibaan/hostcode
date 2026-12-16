@@ -13,3 +13,4 @@ path = "src/main.rs"
 
 [dependencies]
 host-core = { path = "../host-core" }
+host-ai-api = { path = "../host-ai-api" }

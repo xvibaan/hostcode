@@ -7,6 +7,8 @@
 //! V5: workbench shell (split views) + extension API with trust gates.
 //! V6: native graphical window (X11, zero dependencies).
 //! V7: command palette + git status.
+//! V8: API-first agent foundation (host-ai-api).
+//! V9: provider catalog/router, mission loop, ai CLI.
 //!
 //! Usage:
 //!   hostcode <file>            view a file with line numbers
@@ -23,6 +25,7 @@
 //!   hostcode gui [file...]     graphical window (X11; --self-test proves it)
 //!   hostcode palette [query]   fuzzy command palette
 //!   hostcode git status --trust  git status (trusted workspace only)
+//!   hostcode ai providers|models|plan <goal>  API-first agent (env keys only)
 //!   hostcode check <file>      print stats; exit non-zero if unreadable
 //!   hostcode --version
 
@@ -44,7 +47,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.7.0 (V7)";
+const VERSION: &str = "hostcode 0.9.0 (V9)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -607,6 +610,7 @@ fn main() -> ExitCode {
             println!("       hostcode workbench [file...] | hostcode ext check <manifest> [--trust]");
             println!("       hostcode gui [file...]  (graphical window, X11)");
             println!("       hostcode palette [query] | hostcode git status --trust");
+            println!("       hostcode ai providers | hostcode ai models | hostcode ai plan <goal>");
             ExitCode::SUCCESS
         }
         Some("explore") => {
@@ -716,6 +720,7 @@ fn main() -> ExitCode {
         Some("gui") => gui_window(&args[1..]),
         Some("palette") => palette_cmd(&args[1..]),
         Some("git") => git_cmd(&args[1..]),
+        Some("ai") => ai_cmd(&args[1..]),
         Some("check") => match args.get(1) {
             Some(file) => match std::fs::read_to_string(file) {
                 Ok(text) => {
@@ -744,5 +749,41 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+    }
+}
+
+/// V9: API-first agent CLI. Keys from environment only, never printed.
+fn ai_cmd(args: &[String]) -> ExitCode {
+    use host_ai_api::{agent, local_tier, provider, tier_spec, thread_cap};
+    match args.first().map(String::as_str) {
+        Some("providers") => {
+            for p in provider::CATALOG {
+                println!("{} {} model={} key={} configured={}",
+                    p.id, if p.local { "local" } else { "api" }, p.default_model,
+                    if p.local { "-" } else { p.env_key }, provider::is_configured(p));
+            }
+            println!("route: {}", provider::route().iter().map(|p| p.id).collect::<Vec<_>>().join(" -> "));
+            ExitCode::SUCCESS
+        }
+        Some("models") => {
+            let ram = agent::system_ram_gib().unwrap_or(0);
+            let tier = local_tier(ram);
+            let (model, ctx) = tier_spec(tier);
+            println!("ram={}GiB cores={} tier={:?} local_model={} context={} threads={}",
+                ram, agent::cpu_cores(), tier, model, ctx, thread_cap(agent::cpu_cores()));
+            println!("api-first: cloud provider primary, local optional, no silent download");
+            ExitCode::SUCCESS
+        }
+        Some("plan") => {
+            let goal = args[1..].join(" ");
+            if goal.trim().is_empty() { eprintln!("usage: hostcode ai plan <goal>"); return ExitCode::FAILURE; }
+            let m = agent::Mission::plan(&goal);
+            for (i, s) in m.steps.iter().enumerate() {
+                println!("{}. [{:?}] {} (needs {:?})", i + 1, s.phase, s.title, s.capability);
+            }
+            println!("edits are staged proposals; write/terminal need trust, nothing runs silently");
+            ExitCode::SUCCESS
+        }
+        _ => { eprintln!("usage: hostcode ai providers|models|plan <goal>"); ExitCode::FAILURE }
     }
 }

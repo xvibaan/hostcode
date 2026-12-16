@@ -1,6 +1,9 @@
 //! HostCode V8 API-first foundation. Original, zero dependencies.
 //! Cloud/API models primary; local model optional, sized to system.
 
+pub mod agent;
+pub mod provider;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 

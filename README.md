@@ -8,7 +8,22 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V8 (0.8.0)
+## Status: V9 (0.9.0)
+
+V9 wires the agent core: a **provider catalog + router** (OpenAI,
+Gemini, Anthropic, Groq, OpenRouter via official HTTPS APIs with the
+user's own environment keys, Ollama local as offline fallback;
+configured cloud first, unconfigured skipped, never faked), request
+builders + response parsing per provider, a **mission loop**
+(Plan -> Tool -> Verify -> Review, verification cannot be skipped),
+**staged edit proposals** (diff shown, applied only on approval +
+write trust), proof cards, a bounded mission queue, and hardware
+probing for local-model sizing. CLI: `hostcode ai providers`,
+`hostcode ai models`, `hostcode ai plan <goal>`. Honest label: the
+HTTP transport is injected and tested with a fake; no live provider
+call is claimed yet.
+
+### What V8 adds
 
 V8 starts the **API-first agent foundation**: a new zero-dependency
 `host-ai-api` crate with provider/tool traits, a fail-closed trust gate

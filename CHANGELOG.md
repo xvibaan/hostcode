@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — V9 (2026-12-16)
+
+- Provider catalog/router: OpenAI, Gemini, Anthropic, Groq, OpenRouter
+  (official HTTPS, env keys only), Ollama local fallback; request
+  builders, response text extraction, injected transport.
+- Mission loop Plan/Tool/Verify/Review, staged diff proposals
+  (approval + write trust to apply), proof cards, bounded queue,
+  RAM/core probing. CLI: `ai providers|models|plan`.
+
 ## 0.8.0 — V8 (2026-12-16)
 
 - API-first agent foundation: new `host-ai-api` crate (zero
