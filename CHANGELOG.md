@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 — V7 (2026-12-16)
+
+- Command palette: fuzzy subsequence ranking (boundary/consecutive
+  bonuses) over all commands. CLI: `palette [query]`.
+- Git integration: `git status --porcelain=v1 --branch` parser
+  (branch, ahead/behind, staged/modified/untracked, renames,
+  conflicts), trust-gated runner, redacted paths. CLI: `git status`.
+- LSP: server stderr tail captured; a server dying at startup now
+  reports its reason instead of a bare connection-closed error.
+  77 tests passing.
+
 ## 0.6.0 — V6 (2026-12-16)
 
 - Native graphical window: original zero-dependency X11 protocol client

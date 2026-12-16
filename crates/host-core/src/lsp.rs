@@ -8,6 +8,7 @@ use crate::{redact_secrets, Workspace};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 
 /// Minimal JSON value (enough for LSP messages).
 #[derive(Debug, Clone, PartialEq)]
@@ -533,6 +534,9 @@ pub struct LspServer {
     child: Child,
     reader: BufReader<std::process::ChildStdout>,
     next_id: i64,
+    /// Last stderr lines from the server (capped, redacted on display),
+    /// so a server that dies at startup says why instead of a bare EOF.
+    stderr_tail: Arc<Mutex<Vec<String>>>,
 }
 
 impl LspServer {
@@ -547,13 +551,29 @@ impl LspServer {
             .current_dir(workspace.root())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .spawn()?;
         let stdout = child.stdout.take().ok_or("no server stdout")?;
+        let stderr_tail: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        if let Some(stderr) = child.stderr.take() {
+            let tail = Arc::clone(&stderr_tail);
+            std::thread::spawn(move || {
+                for line in BufReader::new(stderr).lines() {
+                    let Ok(line) = line else { break };
+                    if let Ok(mut buf) = tail.lock() {
+                        buf.push(line);
+                        if buf.len() > 20 {
+                            buf.remove(0);
+                        }
+                    }
+                }
+            });
+        }
         Ok(LspServer {
             child,
             reader: BufReader::new(stdout),
             next_id: 1,
+            stderr_tail,
         })
     }
 
@@ -577,7 +597,16 @@ impl LspServer {
         let mut diagnostics = Vec::new();
         loop {
             let Some(raw) = read_message(&mut self.reader)? else {
-                return Err("language server closed the connection".into());
+                // Give the stderr thread a moment to deliver the reason.
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                let detail = self
+                    .stderr_tail
+                    .lock()
+                    .ok()
+                    .and_then(|buf| buf.last().cloned())
+                    .map(|line| format!(": {}", redact_secrets(line.trim())))
+                    .unwrap_or_default();
+                return Err(format!("language server closed the connection{detail}").into());
             };
             let msg = Json::parse(&raw)?;
             if let Some(d) = parse_diagnostics(&msg) {

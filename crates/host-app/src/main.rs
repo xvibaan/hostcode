@@ -6,6 +6,7 @@
 //! V4: LSP client — diagnostics, hover, go-to-definition, completion.
 //! V5: workbench shell (split views) + extension API with trust gates.
 //! V6: native graphical window (X11, zero dependencies).
+//! V7: command palette + git status.
 //!
 //! Usage:
 //!   hostcode <file>            view a file with line numbers
@@ -20,6 +21,8 @@
 //!   hostcode workbench [file...]  split-view shell (explorer/editor/terminal)
 //!   hostcode ext check <manifest> [--trust]  validate + gate an extension
 //!   hostcode gui [file...]     graphical window (X11; --self-test proves it)
+//!   hostcode palette [query]   fuzzy command palette
+//!   hostcode git status --trust  git status (trusted workspace only)
 //!   hostcode check <file>      print stats; exit non-zero if unreadable
 //!   hostcode --version
 
@@ -27,7 +30,9 @@ use host_core::config::Config;
 use host_core::explorer::{explore, render_tree, ExplorerOptions};
 use host_core::highlight::{highlight_line, Language};
 use host_core::extension::{self, Manifest, Permission};
+use host_core::git;
 use host_core::gui;
+use host_core::palette;
 use host_core::lsp::{self, LspServer};
 use host_core::workbench::Workbench;
 use host_core::search::search_project;
@@ -39,7 +44,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.6.0 (V6)";
+const VERSION: &str = "hostcode 0.7.0 (V7)";
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
@@ -534,6 +539,49 @@ fn gui_window(args: &[String]) -> ExitCode {
     }
 }
 
+/// V7: fuzzy command palette.
+fn palette_cmd(args: &[String]) -> ExitCode {
+    let query = args.join(" ");
+    let hits = palette::search(&query);
+    if hits.is_empty() {
+        println!("no command matches: {}", redact_secrets(&query));
+        return ExitCode::FAILURE;
+    }
+    for (cmd, score) in hits.iter().take(12) {
+        println!("{score:>4}  {:<28} {:<22} {}", cmd.title, cmd.id, cmd.hint);
+    }
+    ExitCode::SUCCESS
+}
+
+/// V7: git status, fail-closed without --trust.
+fn git_cmd(args: &[String]) -> ExitCode {
+    if args.first().map(String::as_str) != Some("status") {
+        eprintln!("usage: hostcode git status --trust");
+        return ExitCode::FAILURE;
+    }
+    let trusted = args.iter().any(|a| a == "--trust");
+    let mut ws = Workspace::new(PathBuf::from("."));
+    if trusted {
+        ws.grant_trust();
+    }
+    match git::git_status(&ws) {
+        Ok(status) => {
+            println!("{}", status.summary());
+            if status.ahead > 0 || status.behind > 0 {
+                println!("ahead {} behind {}", status.ahead, status.behind);
+            }
+            for e in &status.entries {
+                println!("{}{} {:<16} {}", e.index, e.worktree, e.label(), e.path);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e} (grant trust with: hostcode git status --trust)");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cfg = load_config();
@@ -558,6 +606,7 @@ fn main() -> ExitCode {
             println!("       hostcode lsp <file> [line col] --trust -- <server...>");
             println!("       hostcode workbench [file...] | hostcode ext check <manifest> [--trust]");
             println!("       hostcode gui [file...]  (graphical window, X11)");
+            println!("       hostcode palette [query] | hostcode git status --trust");
             ExitCode::SUCCESS
         }
         Some("explore") => {
@@ -665,6 +714,8 @@ fn main() -> ExitCode {
         Some("workbench") => run(workbench(&args[1..], &cfg)),
         Some("ext") => ext_check(&args[1..]),
         Some("gui") => gui_window(&args[1..]),
+        Some("palette") => palette_cmd(&args[1..]),
+        Some("git") => git_cmd(&args[1..]),
         Some("check") => match args.get(1) {
             Some(file) => match std::fs::read_to_string(file) {
                 Ok(text) => {

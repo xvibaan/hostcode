@@ -7,12 +7,15 @@
 //! V4: LSP client (diagnostics, hover, definition, completion), trust-gated.
 //! V5: workbench shell (split views) + extension API with trust gates.
 //! V6: native graphical window (original zero-dependency X11 client).
+//! V7: command palette (fuzzy) + git status (trust-gated).
 //! No third-party dependencies.
 
 pub mod config;
 pub mod explorer;
 pub mod extension;
+pub mod git;
 pub mod gui;
+pub mod palette;
 pub mod highlight;
 pub mod lsp;
 pub mod search;

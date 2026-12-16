@@ -8,7 +8,17 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V6 (0.6.0)
+## Status: V7 (0.7.0)
+
+V7 adds a **command palette** (fuzzy subsequence ranking over every
+HostCode command — `hostcode palette gto` finds Go to Definition),
+**git status** (`hostcode git status --trust`: branch, ahead/behind,
+staged/modified/untracked counts, per-file states; fail-closed
+without trust, no shell), and clearer LSP startup failures (the
+server's last stderr line, secret-redacted, is shown when it dies —
+found by testing against a missing rust-analyzer component).
+
+### What V6 adds
 
 V6 adds a **native graphical window**: HostCode speaks the X11 protocol
 directly (original zero-dependency client, MIT-MAGIC-COOKIE auth from
