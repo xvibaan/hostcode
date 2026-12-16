@@ -33,6 +33,24 @@ pub fn pick_slot<'a>(slots: &'a [ModelSlot], offline: bool, pinned: Option<&str>
     slots.iter().find(|s| s.ready && !(offline && s.kind == SlotKind::Cloud))
 }
 
+/// Evidence required before the inbuilt slot may flip ready.
+/// Fail-closed: full benchmark set (60 + 120 = 180 cases minimum),
+/// every case passed, and explicit owner approval. Anything less
+/// keeps the slot not-ready; there is no partial-credit claim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BenchmarkEvidence {
+    pub passed: usize,
+    pub total: usize,
+    pub owner_approved: bool,
+}
+
+pub fn inbuilt_ready(ev: Option<BenchmarkEvidence>) -> bool {
+    match ev {
+        Some(e) => e.total >= 180 && e.passed == e.total && e.owner_approved,
+        None => false,
+    }
+}
+
 /// Local endpoint sirf loopback; bahar ka pata reject.
 pub fn local_endpoint_ok(url: &str) -> bool {
     url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost")
@@ -47,6 +65,15 @@ mod tests {
         let i = s.iter().find(|x| x.id == "host-inbuilt").unwrap();
         assert_eq!(i.kind, SlotKind::Inbuilt);
         assert!(!i.ready, "benchmark pass bina inbuilt ready claim nahi");
+    }
+    #[test]
+    fn inbuilt_ready_needs_full_evidence() {
+        assert!(!inbuilt_ready(None));
+        let full = BenchmarkEvidence { passed: 180, total: 180, owner_approved: true };
+        assert!(inbuilt_ready(Some(full)));
+        assert!(!inbuilt_ready(Some(BenchmarkEvidence { passed: 179, ..full })));
+        assert!(!inbuilt_ready(Some(BenchmarkEvidence { passed: 60, total: 60, ..full })));
+        assert!(!inbuilt_ready(Some(BenchmarkEvidence { owner_approved: false, ..full })));
     }
     #[test]
     fn offline_never_picks_cloud() {
