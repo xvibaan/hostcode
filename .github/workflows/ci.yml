@@ -10,6 +10,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -30,11 +38,14 @@ jobs:
       - name: CLI smoke
         shell: bash
         run: |
-          ./target/debug/hostcode --version
-          ./target/debug/hostcode ai slots
-          ./target/debug/hostcode ai picker
-          ./target/debug/hostcode ai manager
-          ./target/debug/hostcode ai render
+          BIN=./target/debug/hostcode
+          [ -f "$BIN.exe" ] && BIN="$BIN.exe"
+          "$BIN" --version
+          "$BIN" ai slots
+          "$BIN" ai picker
+          "$BIN" ai manager
+          "$BIN" ai render
+          "$BIN" ai doctor
       - name: Release build
         run: cargo build --workspace --release --locked
       - name: Upload hostcode binary
