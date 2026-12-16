@@ -8,7 +8,19 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V7 (0.7.0)
+## Status: V8 (0.8.0)
+
+V8 starts the **API-first agent foundation**: a new zero-dependency
+`host-ai-api` crate with provider/tool traits, a fail-closed trust gate
+(read/write/terminal/network), hidden secret strings (environment only,
+secrets in config rejected), cancellation, streaming events, secret
+redaction, and local-model sizing by system RAM (under 8 GiB API-only,
+8-15 GiB small 1.5B-3B, 16-31 GiB medium 7B, 32 GiB+ large; threads
+capped at half the cores so the laptop is never overloaded). Cloud/API
+models are the primary path; a local model is optional. Honest label:
+foundation traits only — no provider is wired up yet, that is V9.
+
+### What V7 adds
 
 V7 adds a **command palette** (fuzzy subsequence ranking over every
 HostCode command — `hostcode palette gto` finds Go to Definition),

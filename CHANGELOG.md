@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — V8 (2026-12-16)
+
+- API-first agent foundation: new `host-ai-api` crate (zero
+  dependencies) — AiProvider/ToolHandler traits, fail-closed TrustGate,
+  SecretString (never printed, environment only, config secrets
+  rejected), CancelToken, StreamEvent, secret redaction.
+- Local-model sizing by RAM tier with thread cap (half the cores);
+  API-only under 8 GiB. No provider wired yet (V9).
+
 ## 0.7.0 — V7 (2026-12-16)
 
 - Command palette: fuzzy subsequence ranking (boundary/consecutive
