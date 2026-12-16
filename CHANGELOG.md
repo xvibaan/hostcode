@@ -1,3 +1,6 @@
+## 0.22.0 — V22 (2026-12-16)
+- plugin registry: Plugin registry: manifest validation with trust gates; untrusted workspaces cannot enable plugins.
+
 ## 0.21.0 — V21 (2026-12-16)
 - session memory notes: Session memory: organised notes with search; secret-looking notes are refused, never stored.
 
