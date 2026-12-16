@@ -11,6 +11,7 @@ pub mod verify;
 pub mod context;
 pub mod board;
 pub mod gate;
+pub mod memory;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

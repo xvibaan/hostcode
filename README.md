@@ -8,7 +8,9 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V20 (0.20.0)
+## Status: V21 (0.21.0)
+
+V21 adds **session memory notes**: Session memory: organised notes with search; secret-looking notes are refused, never stored. Honest label: tested module, live GUI/model wiring is future work.
 
 V20 adds **approval gate policy**: Approval gate: read-only work allowed, writes held for approval, payment/secret/publish always held, unknown denied. Honest label: tested module, live GUI/model wiring is future work.
 

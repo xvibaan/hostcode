@@ -1,3 +1,6 @@
+## 0.21.0 — V21 (2026-12-16)
+- session memory notes: Session memory: organised notes with search; secret-looking notes are refused, never stored.
+
 ## 0.20.0 — V20 (2026-12-16)
 - approval gate policy: Approval gate: read-only work allowed, writes held for approval, payment/secret/publish always held, unknown denied.
 
