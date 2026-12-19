@@ -5,6 +5,7 @@ mod editor_io;
 mod platform;
 mod runtime;
 mod state;
+mod terminal_fallback;
 mod ui;
 
 use std::io::Write;
@@ -66,6 +67,15 @@ fn main() -> eframe::Result {
         .expect("failed to initialize Tokio runtime");
     let handle = tokio_rt.handle().clone();
 
+    if std::env::var("HOSTCODE_RENDERER")
+        .unwrap_or_default()
+        .eq_ignore_ascii_case("terminal")
+    {
+        drop(tokio_rt);
+        return terminal_fallback::run(&startup_files, "forced by HOSTCODE_RENDERER=terminal")
+            .map_err(|e| eframe::Error::AppCreation(Box::new(e)));
+    }
+
     let mut last_error = None;
     for (name, renderer) in renderer_attempts() {
         let handle = handle.clone();
@@ -94,8 +104,13 @@ fn main() -> eframe::Result {
     }
 
     drop(tokio_rt);
-    match last_error {
-        Some(err) => Err(err),
-        None => Ok(()),
-    }
+    // Both GPU renderers failed (e.g. Windows Server RDP: no wgpu adapter,
+    // OpenGL below 2.0). Never just exit: open the terminal workbench so
+    // HostCode still works on no-GPU machines.
+    let reason = last_error
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| "no renderer available".to_string());
+    log_startup(&format!("GUI failed, terminal fallback: {reason}"));
+    terminal_fallback::run(&startup_files, &reason)
+        .map_err(|e| eframe::Error::AppCreation(Box::new(e)))
 }

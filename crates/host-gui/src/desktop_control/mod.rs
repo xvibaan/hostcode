@@ -2,7 +2,15 @@
 //!
 //! Intentionally contains no screen capture, input injection, accessibility hooks,
 //! XDG Desktop Portal calls, or OS automation crates on Windows, macOS, or Linux,
-//! and never triggers OS permission prompts.
+//! and never triggers OS permission prompts. No remote access, no phone control,
+//! no stealth mode — ever. The only real code here is [`gate`]: the
+//! owner-permission state machine (default OFF, per-action approval, kill
+//! switch, audit log) that any future backend must pass through. Even an
+//! approved action fails closed with `NotImplemented` in this staging build.
+
+pub mod gate;
+
+pub use gate::{ActionKind, ActionRequest, AuditEvent, DesktopGate, GateError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(dead_code)]
