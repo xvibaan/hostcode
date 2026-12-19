@@ -48,7 +48,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const VERSION: &str = "hostcode 0.26.0 (V26)";
+const VERSION: &str = concat!("hostcode ", env!("CARGO_PKG_VERSION"));
 
 /// Effective config: `./.hostcode` in the current directory if present,
 /// otherwise defaults. Warnings go to stderr, never silently dropped.
