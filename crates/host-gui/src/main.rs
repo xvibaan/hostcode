@@ -34,15 +34,15 @@ pub(crate) fn log_startup(message: &str) {
 }
 
 /// Renderer fallback plan:
-/// - Always tries a real hardware GPU first (`wgpu` on primary native backends:
-///   DX12/Vulkan on Windows, Metal on macOS, Vulkan on Linux) so machines with
-///   a GPU keep full hardware acceleration even when Mesa DLLs are present.
-/// - When no hardware GPU is available:
-///   - If bundled Mesa3D (`opengl32.dll` + `libgallium_wgl.dll`) is next to
-///     `hostcode-gui.exe` on Windows, selects `glow` with `GALLIUM_DRIVER=llvmpipe`
-///     (OpenGL 4.5 CPU software rendering — reliable on Windows Server 2019 RDP),
-///     with `wgpu-cpu` (WARP) as secondary fallback.
-///   - Otherwise tries `wgpu-cpu` (WARP/lavapipe), then system `glow` (OpenGL).
+/// - If bundled Mesa3D (`opengl32.dll` + `libgallium_wgl.dll`) is next to
+///   `hostcode-gui.exe` on Windows, try `glow` Mesa llvmpipe FIRST and skip
+///   the wgpu probe entirely. On Windows Server 2019 RDP the wgpu probe ran
+///   before glow and direct exe launch fell through to terminal fallback,
+///   while the wrapper (HOSTCODE_RENDERER=software, glow only) opened the
+///   GUI — so Mesa must not wait behind wgpu. GPU users can force
+///   HOSTCODE_RENDERER=wgpu.
+/// - Without bundled Mesa: hardware `wgpu`, then `wgpu-cpu` (WARP/lavapipe),
+///   then system `glow` (OpenGL).
 /// - Last resort: zero-GPU terminal workbench.
 ///
 /// Environment override (`HOSTCODE_RENDERER`):
@@ -67,7 +67,6 @@ fn renderer_attempts_for(override_val: &str, has_bundled_mesa: bool) -> Vec<(&'s
         "cpu" | "warp" => vec![("wgpu-cpu", Attempt::Cpu)],
         "glow" | "opengl" => vec![("glow", Attempt::Glow)],
         _ if has_bundled_mesa => vec![
-            ("wgpu-gpu", Attempt::Gpu),
             ("glow-llvmpipe", Attempt::GlowMesa),
             ("wgpu-cpu", Attempt::Cpu),
         ],
@@ -240,12 +239,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn auto_order_prefers_gpu_then_mesa_when_dlls_present() {
+    fn auto_order_prefers_mesa_first_and_skips_wgpu_when_dlls_present() {
         let plan = renderer_attempts_for("", true);
         assert_eq!(
             plan,
             vec![
-                ("wgpu-gpu", Attempt::Gpu),
                 ("glow-llvmpipe", Attempt::GlowMesa),
                 ("wgpu-cpu", Attempt::Cpu),
             ]
