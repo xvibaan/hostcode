@@ -9,13 +9,13 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
 
     egui::SidePanel::left("hostcode_sidebar")
         .resizable(true)
-        .default_width(250.0)
+        .default_width(264.0)
         .width_range(195.0..=380.0)
         .frame(
             Frame::none()
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                .inner_margin(Margin::same(10.0)),
+                .inner_margin(Margin::same(12.0)),
         )
         .show(ctx, |ui| {
             let prev_tab = state.layout.sidebar_tab;

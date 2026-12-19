@@ -10,16 +10,16 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
     let cmd_key = platform::cmd_key_label();
 
     egui::TopBottomPanel::top("hostcode_topbar")
-        .exact_height(40.0)
+        .exact_height(46.0)
         .frame(
             Frame::none()
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
                 .inner_margin(Margin {
                     left: platform::top_bar_left_inset(),
-                    right: 12.0,
-                    top: 6.0,
-                    bottom: 6.0,
+                    right: 14.0,
+                    top: 8.0,
+                    bottom: 8.0,
                 }),
         )
         .show(ctx, |ui| {
@@ -67,7 +67,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
                 ui.label(
                     RichText::new("HostCode")
                         .strong()
-                        .size(14.5)
+                        .size(15.5)
                         .color(theme::TEXT_PRIMARY),
                 );
                 ui.separator();

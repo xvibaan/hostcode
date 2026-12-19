@@ -5,12 +5,12 @@ use crate::ui::theme;
 
 pub fn render(ctx: &egui::Context, state: &mut AppState) {
     egui::TopBottomPanel::bottom("hostcode_statusbar")
-        .exact_height(26.0)
+        .exact_height(30.0)
         .frame(
             Frame::none()
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                .inner_margin(Margin::symmetric(12.0, 4.0)),
+                .inner_margin(Margin::symmetric(14.0, 6.0)),
         )
         .show(ctx, |ui| {
             ui.horizontal_centered(|ui| {

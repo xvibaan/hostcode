@@ -8,7 +8,7 @@ use crate::ui::{agents_panel, downloads_panel, theme};
 
 pub fn render(ctx: &egui::Context, state: &mut AppState, commands: &mut Vec<UiCommand>) {
     egui::CentralPanel::default()
-        .frame(Frame::none().fill(theme::BG_CANVAS).inner_margin(Margin::same(8.0)))
+        .frame(Frame::none().fill(theme::BG_CANVAS).inner_margin(Margin::same(14.0)))
         .show(ctx, |ui| match state.layout.workspace_mode {
             WorkspaceMode::EditorOnly => render_editor_pane(ui, state),
             WorkspaceMode::AgentOnly => render_agent_pane(ui, state, commands),
@@ -24,7 +24,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState, commands: &mut Vec<UiCo
                             .fill(theme::BG_PANEL)
                             .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
                             .rounding(Rounding::same(8.0))
-                            .inner_margin(Margin::same(10.0)),
+                            .inner_margin(Margin::same(14.0)),
                     )
                     .show_inside(ui, |ui| {
                         render_agent_pane(ui, state, commands);
@@ -36,7 +36,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState, commands: &mut Vec<UiCo
                             .fill(theme::BG_PANEL)
                             .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
                             .rounding(Rounding::same(8.0))
-                            .inner_margin(Margin::same(10.0)),
+                            .inner_margin(Margin::same(14.0)),
                     )
                     .show_inside(ui, |ui| {
                         render_editor_pane(ui, state);
@@ -295,7 +295,7 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
                         .fill(theme::BG_SURFACE)
                         .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
                         .rounding(Rounding::same(6.0))
-                        .inner_margin(Margin::same(8.0))
+                        .inner_margin(Margin::same(14.0))
                         .show(ui, |ui| {
                             ui.label(RichText::new(msg.role).strong().small().color(role_color));
                             ui.add_space(2.0);

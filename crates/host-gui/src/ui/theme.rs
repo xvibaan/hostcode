@@ -1,16 +1,22 @@
 use std::sync::Arc;
 
-use egui::{Color32, FontData, FontDefinitions, FontFamily, Rounding, Stroke, Visuals};
+use egui::{
+    Color32, FontData, FontDefinitions, FontFamily, FontId, Margin, Rounding, Spacing, Stroke,
+    TextStyle, Vec2, Visuals,
+};
 
 use crate::platform;
 
-pub const BG_CANVAS: Color32 = Color32::from_rgb(14, 17, 22);
-pub const BG_PANEL: Color32 = Color32::from_rgb(21, 26, 34);
-pub const BG_SURFACE: Color32 = Color32::from_rgb(30, 37, 48);
-pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(42, 51, 66);
+pub const BG_CANVAS: Color32 = Color32::from_rgb(13, 16, 21);
+pub const BG_PANEL: Color32 = Color32::from_rgb(18, 22, 30);
+pub const BG_SURFACE: Color32 = Color32::from_rgb(27, 34, 45);
+pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(38, 47, 61);
 pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(230, 237, 243);
-pub const TEXT_MUTED: Color32 = Color32::from_rgb(139, 148, 158);
-pub const ACCENT_PRIMARY: Color32 = Color32::from_rgb(79, 140, 255);
+pub const TEXT_MUTED: Color32 = Color32::from_rgb(148, 163, 184);
+pub const ACCENT_PRIMARY: Color32 = Color32::from_rgb(96, 165, 250);
+pub const BG_HOVER: Color32 = Color32::from_rgb(34, 43, 57);
+pub const SUCCESS: Color32 = Color32::from_rgb(74, 222, 128);
+pub const WARNING: Color32 = Color32::from_rgb(250, 204, 21);
 pub const ACCENT_SECONDARY: Color32 = Color32::from_rgb(56, 189, 248);
 
 /// Load the OS native UI font (Segoe UI / SF / DejaVu-Noto) when present
@@ -57,7 +63,7 @@ pub fn apply(ctx: &egui::Context) {
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
     visuals.widgets.inactive.rounding = radius;
 
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(39, 48, 62);
+    visuals.widgets.hovered.bg_fill = BG_HOVER;
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, accent);
     visuals.widgets.hovered.rounding = radius;
 
@@ -65,5 +71,28 @@ pub fn apply(ctx: &egui::Context) {
     visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT_SECONDARY);
     visuals.widgets.active.rounding = radius;
 
+    visuals.window_rounding = Rounding::same(10.0);
+    visuals.menu_rounding = Rounding::same(8.0);
+    visuals.popup_shadow = egui::Shadow {
+        offset: Vec2::new(0.0, 6.0),
+        blur: 18.0,
+        spread: 0.0,
+        color: Color32::from_black_alpha(110),
+    };
     ctx.set_visuals(visuals);
+    ctx.style_mut(|style| {
+        style.spacing = Spacing {
+            item_spacing: Vec2::new(8.0, 6.0),
+            button_padding: Vec2::new(10.0, 5.0),
+            menu_margin: Margin::same(8.0),
+            indent: 16.0,
+            interact_size: Vec2::new(42.0, 24.0),
+            ..style.spacing
+        };
+        style.text_styles.insert(TextStyle::Body, FontId::proportional(13.5));
+        style.text_styles.insert(TextStyle::Button, FontId::proportional(13.0));
+        style.text_styles.insert(TextStyle::Small, FontId::proportional(11.5));
+        style.text_styles.insert(TextStyle::Heading, FontId::proportional(18.0));
+        style.text_styles.insert(TextStyle::Monospace, FontId::monospace(13.0));
+    });
 }
