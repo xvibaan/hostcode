@@ -11,3 +11,6 @@ repository = "https://github.com/xvibaan/hostcode"
 
 [profile.release]
 overflow-checks = true
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
