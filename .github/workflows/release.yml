@@ -1,9 +1,10 @@
 name: Release installers
 
-# One-click downloads: push a tag like v0.26.0, or run this workflow
-# manually from the Actions tab. Builds 64-bit and 32-bit installers
-# for Windows and Linux, plus macOS Apple Silicon and Intel (macOS has
-# no 32-bit support since Catalina, so no 32-bit Mac build exists).
+# One-click downloads for every PC type: push a tag like v0.26.0, or
+# run this workflow manually from the Actions tab.
+# Windows: 64-bit x64, 32-bit x86, ARM64. Linux: 64-bit x64, 32-bit
+# x86, ARM64. macOS: Apple Silicon ARM64 and Intel x64 (macOS has no
+# 32-bit support since Catalina, so no 32-bit Mac build can exist).
 on:
   push:
     tags: ["v*"]
@@ -40,6 +41,10 @@ jobs:
             target: i686-pc-windows-msvc
             label: windows-x86
             wixarch: x86
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            label: windows-arm64
+            wixarch: arm64
           - os: macos-latest
             target: aarch64-apple-darwin
             label: macos-arm64
@@ -54,6 +59,10 @@ jobs:
             target: i686-unknown-linux-gnu
             label: linux-x86
             debarch: i386
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            label: linux-arm64
+            debarch: arm64
     steps:
       - uses: actions/checkout@v4
       - name: Resolve version
@@ -70,7 +79,7 @@ jobs:
         with:
           key: ${{ matrix.label }}
       - name: Linux system libraries (64-bit)
-        if: runner.os == 'Linux' && matrix.debarch == 'amd64'
+        if: runner.os == 'Linux' && matrix.debarch != 'i386'
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libasound2-dev libssl-dev
@@ -109,12 +118,13 @@ jobs:
             $wxs = 'dist/hostcode-x86.wxs'
           }
           $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $candle) { choco install wixtoolset -y --no-progress; $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' | Select-Object -First 1 }
+          if (-not $candle) { choco install wixtoolset -y --no-progress; $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          if (-not $candle) { Write-Warning 'WiX not available, zip only'; Remove-Item -Recurse -Force dist/stage; exit 0 }
           $light = Join-Path $candle.DirectoryName 'light.exe'
           & $candle.FullName -arch $env:WIXARCH "-dVersion=$env:VERSION" "-dStageDir=$PWD\dist\stage" -out dist/hostcode.wixobj $wxs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { if ($env:WIXARCH -eq 'arm64') { Write-Warning 'ARM64 MSI not supported by WiX v3, zip only'; Remove-Item -Recurse -Force dist/stage -ErrorAction SilentlyContinue; exit 0 } else { exit $LASTEXITCODE } }
           & $light -out "dist/HostCode-$env:VERSION-$env:LABEL.msi" dist/hostcode.wixobj
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { if ($env:WIXARCH -eq 'arm64') { Write-Warning 'ARM64 MSI failed, zip only' } else { exit $LASTEXITCODE } }
           Remove-Item -Recurse -Force dist/stage, dist/hostcode.wixobj, dist/hostcode-x86.wxs -ErrorAction SilentlyContinue
       - name: Package macOS (DMG + tar.gz)
         if: runner.os == 'macOS'
@@ -188,16 +198,18 @@ jobs:
           generate_release_notes: true
           files: dist/*
           body: |
-            ## Download HostCode ${{ steps.ver.outputs.tag }} (one click)
+            ## Download HostCode ${{ steps.ver.outputs.tag }} (one click, every PC type)
 
             | Platform | Installer | Portable |
             |---|---|---|
-            | Windows 64-bit | [HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.zip) |
-            | Windows 32-bit | [HostCode-${{ steps.ver.outputs.version }}-windows-x86.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x86.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x86.zip) |
-            | macOS Apple Silicon (64-bit) | [HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.tar.gz) |
-            | macOS Intel (64-bit) | [HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.tar.gz) |
-            | Linux 64-bit | [HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.tar.gz) |
-            | Linux 32-bit | [HostCode-${{ steps.ver.outputs.version }}-linux-x86.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x86.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x86.tar.gz) |
+            | Windows 64-bit (x64) | [windows-x64.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.zip) |
+            | Windows 32-bit (x86) | [windows-x86.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x86.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x86.zip) |
+            | Windows ARM64 | [windows-arm64.zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-arm64.zip) | MSI attached below if built |
+            | macOS Apple Silicon (ARM64) | [macos-arm64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.tar.gz) |
+            | macOS Intel (64-bit) | [macos-x64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.tar.gz) |
+            | Linux 64-bit (x64) | [linux-x64.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.tar.gz) |
+            | Linux 32-bit (x86) | [linux-x86.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x86.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x86.tar.gz) |
+            | Linux ARM64 | [linux-arm64.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-arm64.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-arm64.tar.gz) |
 
             macOS has no 32-bit build: Apple dropped 32-bit apps in macOS Catalina.
             Verify downloads with `SHA256SUMS.txt` attached below.
