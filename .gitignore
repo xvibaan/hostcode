@@ -1,4 +1,8 @@
 /target
-Cargo.lock
 *.swp
 .DS_Store
+/dist
+Thumbs.db
+Desktop.ini
+*.pdb
+.idea/
