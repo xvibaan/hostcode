@@ -8,7 +8,7 @@ HostCode is built from scratch in the Host style: fast, light, fail-closed on
 safety, and zero telemetry. It is inspired by the idea of a Rust-native editor,
 but contains no copied code from any existing editor project.
 
-## Status: V26 (0.26.6)
+## Status: V26 (0.26.7)
 
 V26 adds **live model tool execution** (`hostcode ai toolloop <goal> --trust [--approve]`): the model proposes tool calls, the host disposes — sandbox-gated reads, writes staged and commands held for owner approval, unknown tools denied, bounded steps, idempotency keys so a resumed run never replays a write or command. Keys come from the environment only and reach system curl on stdin, never argv or logs. Honest label: the loop is proven with scripted/fake transports in tests; a live provider call needs your own API key and is not claimed as tested. V26 also wires **one picker/manager state** (keyboard, mouse click, wheel, filter; fail-closed slot selection) behind `hostcode ai picker|manager` and the X11 window's new mouse handling, reports the **render backend honestly** (`hostcode ai render`: CPU fallback with reason, GPU candidate-only, never claimed), and adds a **Windows/macOS/Linux CI matrix** that builds, tests, CLI-smokes and uploads the binary on all three OSes. Honest label: the graphical window is X11/Linux; on Windows/macOS the workbench shell is the interface until a native window backend is built and verified on hardware.
 
@@ -268,14 +268,14 @@ Built in the open as part of HOST AI. Honest status over hype: if a project is s
 
 | Platform | Installer | Portable |
 |---|---|---|
-| Windows 64-bit (x64) | [MSI](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-windows-x64.msi) | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-windows-x64.zip) |
-| Windows 32-bit (x86) | [MSI](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-windows-x86.msi) | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-windows-x86.zip) |
-| Windows ARM64 | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-windows-arm64.zip) | — |
-| macOS Apple Silicon (ARM64) | [DMG](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-macos-arm64.dmg) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-macos-arm64.tar.gz) |
-| macOS Intel (64-bit) | [DMG](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-macos-x64.dmg) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-macos-x64.tar.gz) |
-| Linux 64-bit (x64) | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-linux-x64.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-linux-x64.tar.gz) |
-| Linux 32-bit (x86) | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-linux-x86.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-linux-x86.tar.gz) |
-| Linux ARM64 | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-linux-arm64.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.6-linux-arm64.tar.gz) |
+| Windows 64-bit (x64) | [MSI](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-windows-x64.msi) | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-windows-x64.zip) |
+| Windows 32-bit (x86) | [MSI](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-windows-x86.msi) | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-windows-x86.zip) |
+| Windows ARM64 | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-windows-arm64.zip) | — |
+| macOS Apple Silicon (ARM64) | [DMG](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-macos-arm64.dmg) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-macos-arm64.tar.gz) |
+| macOS Intel (64-bit) | [DMG](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-macos-x64.dmg) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-macos-x64.tar.gz) |
+| Linux 64-bit (x64) | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-linux-x64.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-linux-x64.tar.gz) |
+| Linux 32-bit (x86) | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-linux-x86.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-linux-x86.tar.gz) |
+| Linux ARM64 | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-linux-arm64.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.7-linux-arm64.tar.gz) |
 
 All versions and SHA-256 checksums: [GitHub Releases](https://github.com/xvibaan/hostcode/releases/latest). macOS has no 32-bit build — Apple dropped 32-bit apps in macOS Catalina.
 

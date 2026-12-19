@@ -113,11 +113,15 @@ fn main() -> eframe::Result {
         .trim()
         .is_empty();
 
-    // If llvmpipe is explicitly requested, configure Mesa env before Tokio spawns worker threads.
+    // Configure Mesa env at process start whenever llvmpipe may run —
+    // including direct launch (auto mode with bundled DLLs, no wrapper).
+    // Mesa reads GALLIUM_DRIVER etc. when its DLL loads; setting them only
+    // after the wgpu probe / Tokio threads start is too late on RDP, which
+    // made direct exe launch fall through to the terminal fallback while
+    // the wrapper script (env set before exec) opened the GUI.
     if attempts
         .iter()
         .any(|(_, a)| matches!(a, Attempt::GlowMesa))
-        && explicit_override
     {
         platform::configure_mesa_llvmpipe_env();
     }

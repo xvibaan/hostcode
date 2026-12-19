@@ -121,7 +121,9 @@ pub async fn probe_hardware_wgpu_adapter() -> Option<eframe::wgpu::AdapterInfo> 
         .await?;
 
     let info = adapter.get_info();
-    if matches!(info.device_type, wgpu::DeviceType::Cpu) {
+    if matches!(info.device_type, wgpu::DeviceType::Cpu)
+        || looks_like_software_renderer(&info.name)
+    {
         return None;
     }
     Some(info)
