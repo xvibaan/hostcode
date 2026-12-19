@@ -53,6 +53,7 @@ pub enum GateError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(dead_code)] // reserved gate API; backend intentionally not built yet
 pub enum AuditEvent {
     Armed,
     Disarmed,
@@ -84,6 +85,7 @@ impl Default for DesktopGate {
     }
 }
 
+#[allow(dead_code)] // reserved gate API; backend intentionally not built yet
 impl DesktopGate {
     pub fn new() -> Self {
         Self {

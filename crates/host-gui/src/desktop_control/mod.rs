@@ -10,6 +10,7 @@
 
 pub mod gate;
 
+#[allow(unused_imports)] // reserved gate API, backend intentionally not built yet
 pub use gate::{ActionKind, ActionRequest, AuditEvent, DesktopGate, GateError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
