@@ -1,0 +1,170 @@
+name: Release installers
+
+# One-click downloads: push a tag like v0.26.0, or run this workflow
+# manually from the Actions tab. It builds Windows, macOS and Linux
+# installers and publishes them on a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create (must match Cargo.toml version)"
+        required: true
+        default: "v0.26.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            label: windows-x64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            label: macos-arm64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            label: macos-x64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            label: linux-x64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.label }}
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libasound2-dev libssl-dev
+      - name: Build release binaries
+        run: cargo build --release --locked -p host-app -p host-gui --target ${{ matrix.target }}
+      - name: Package Windows (MSI + zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist/stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/hostcode.exe" dist/stage/
+          Copy-Item "target/${{ matrix.target }}/release/hostcode-gui.exe" dist/stage/
+          Copy-Item LICENSE dist/stage/LICENSE
+          Copy-Item NOTICE.md dist/stage/NOTICE
+          Copy-Item README.md dist/stage/README.md
+          Compress-Archive -Path dist/stage/* -DestinationPath "dist/HostCode-$env:VERSION-windows-x64.zip"
+          $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $candle) { choco install wixtoolset -y --no-progress; $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' | Select-Object -First 1 }
+          $light = Join-Path $candle.DirectoryName 'light.exe'
+          & $candle.FullName -arch x64 "-dVersion=$env:VERSION" "-dStageDir=$PWD\dist\stage" -out dist/hostcode.wixobj packaging/windows/hostcode.wxs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $light -out "dist/HostCode-$env:VERSION-windows-x64.msi" dist/hostcode.wixobj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item -Recurse dist/stage, dist/hostcode.wixobj
+      - name: Package macOS (DMG + tar.gz)
+        if: runner.os == 'macOS'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          APP="dist/HostCode.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" dist/dmgroot
+          cp "target/${{ matrix.target }}/release/hostcode-gui" "$APP/Contents/MacOS/hostcode-gui"
+          cp "target/${{ matrix.target }}/release/hostcode" "$APP/Contents/MacOS/hostcode"
+          sed "s/VERSION_PLACEHOLDER/$VERSION/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
+          cp LICENSE NOTICE.md README.md "$APP/Contents/Resources/" || true
+          codesign --force --deep --sign - "$APP" || true
+          cp -R "$APP" dist/dmgroot/
+          ln -s /Applications dist/dmgroot/Applications
+          hdiutil create -volname HostCode -srcfolder dist/dmgroot -ov -format UDZO "dist/HostCode-$VERSION-$LABEL.dmg"
+          tar -czf "dist/HostCode-$VERSION-$LABEL.tar.gz" -C dist HostCode.app
+          rm -rf "$APP" dist/dmgroot
+      - name: Package Linux (.deb + tar.gz)
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/stage debroot/DEBIAN debroot/usr/bin debroot/usr/share/applications debroot/usr/share/doc/hostcode
+          cp "target/${{ matrix.target }}/release/hostcode" "target/${{ matrix.target }}/release/hostcode-gui" dist/stage/
+          cp LICENSE NOTICE.md README.md dist/stage/
+          tar -czf "dist/HostCode-$VERSION-linux-x64.tar.gz" -C dist/stage .
+          cp dist/stage/hostcode dist/stage/hostcode-gui debroot/usr/bin/
+          cp packaging/linux/hostcode.desktop debroot/usr/share/applications/ || printf '[Desktop Entry]\nType=Application\nName=HostCode\nExec=hostcode-gui\nCategories=Development;IDE;\nTerminal=false\n' > debroot/usr/share/applications/hostcode.desktop
+          cp LICENSE NOTICE.md README.md debroot/usr/share/doc/hostcode/
+          printf 'Package: hostcode\nVersion: %s\nSection: devel\nPriority: optional\nArchitecture: amd64\nMaintainer: ViBAAN (HOST AI)\nDepends: libc6, libfontconfig1, libxkbcommon0, libwayland-client0\nDescription: HostCode - fast native Rust code editor\n' "$VERSION" > debroot/DEBIAN/control
+          dpkg-deb --build --root-owner-group debroot "dist/HostCode-$VERSION-linux-x64.deb"
+          rm -rf dist/stage debroot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -lh
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: HostCode ${{ steps.ver.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: dist/*
+          body: |
+            ## Download HostCode ${{ steps.ver.outputs.tag }} (one click)
+
+            | Platform | Installer | Portable |
+            |---|---|---|
+            | Windows x64 | [HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.zip) |
+            | macOS Apple Silicon | [HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.tar.gz) |
+            | macOS Intel | [HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.tar.gz) |
+            | Linux x64 | [HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.tar.gz) |
+
+            Verify downloads with `SHA256SUMS.txt` attached below.
+            Note: builds are not code-signed yet, so Windows SmartScreen / macOS Gatekeeper may warn on first launch (right-click > Open on macOS).
