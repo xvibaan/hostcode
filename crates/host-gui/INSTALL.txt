@@ -1,0 +1,70 @@
+HostCode — Installing crates/host-gui into the Workspace
+========================================================
+
+1. Place crates/host-gui/ inside your repository root (the directory containing
+   the root Cargo.toml). Existing crates and root files are not modified.
+
+2. Minimal Root Cargo.toml Edit (EDIT ONLY — do not replace root Cargo.toml)
+   Add "crates/host-gui" to [workspace].members, keeping resolver = "2",
+   [workspace.package], [profile.release], and all existing members untouched:
+
+   [workspace]
+   resolver = "2"
+   members = [
+       "crates/host-core",
+       "crates/host-app",
+       "crates/host-ai-api",
+       "crates/host-agent",
+       "crates/host-gui",
+   ]
+
+   Dependency isolation note:
+   Existing crates (host-core, host-app, host-ai-api, host-agent) remain strictly
+   zero-dependency. All GUI/async crates live only in crates/host-gui/Cargo.toml.
+
+3. Prerequisites
+
+   Windows:
+     - Rust via rustup (x86_64-pc-windows-msvc)
+     - Visual Studio Build Tools (Desktop development with C++)
+
+   macOS:
+     - Rust via rustup
+     - Xcode Command Line Tools (xcode-select --install)
+
+   Linux (Wayland & X11 with wgpu/Vulkan):
+     - Rust via rustup
+     - Vulkan driver (Mesa/AMD/Intel or NVIDIA)
+     - Debian/Ubuntu:
+       sudo apt install pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libvulkan-dev
+     - Fedora:
+       sudo dnf install pkgconf-pkg-config libxkbcommon-devel wayland-devel libX11-devel libXcursor-devel libXrandr-devel libXi-devel vulkan-loader-devel
+     - Arch:
+       sudo pacman -S pkgconf libxkbcommon wayland libx11 libxcursor libxrandr libxi vulkan-icd-loader
+
+4. Verification Commands (run from repository root)
+
+   Windows (PowerShell):
+     cargo check --workspace
+     cargo check -p host-gui
+     cargo check -p host-gui --features desktop-control
+     $env:RUST_LOG="hostcode_gui=debug"; cargo run -p host-gui
+     cargo build --release -p host-gui
+
+   macOS (Terminal):
+     cargo check --workspace
+     cargo check -p host-gui
+     cargo check -p host-gui --features desktop-control
+     RUST_LOG=hostcode_gui=debug cargo run -p host-gui
+     cargo build --release -p host-gui
+
+   Linux (Terminal):
+     cargo check --workspace
+     cargo check -p host-gui
+     cargo check -p host-gui --features desktop-control
+     RUST_LOG=hostcode_gui=debug cargo run -p host-gui
+     cargo build --release -p host-gui
+
+   Note: The `desktop-control` feature is off by default and currently stubbed only
+   across Windows, macOS, and Linux (no screen capture, input injection, OS
+   automation, XDG portal sessions, or permission prompts).
