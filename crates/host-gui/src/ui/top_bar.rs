@@ -24,6 +24,46 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
         )
         .show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
+                // Native-style menu bar (File / View / Help) like a
+                // Windows/Linux desktop app; on macOS it sits next to
+                // the traffic lights since eframe has no native menu bar.
+                ui.menu_button("File", |ui| {
+                    if ui.button("Quit").clicked() {
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                        ui.close_menu();
+                    }
+                });
+                ui.menu_button("View", |ui| {
+                    if ui.button("Toggle Sidebar").clicked() {
+                        state.layout.sidebar_open = !state.layout.sidebar_open;
+                        state.mark_layout_dirty();
+                        ui.close_menu();
+                    }
+                    if ui.button("Toggle Terminal").clicked() {
+                        state.layout.terminal_open = !state.layout.terminal_open;
+                        state.mark_layout_dirty();
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    for (label, mode) in [
+                        ("Split", WorkspaceMode::Split),
+                        ("Editor", WorkspaceMode::EditorOnly),
+                        ("Agent", WorkspaceMode::AgentOnly),
+                        ("Agents Hub", WorkspaceMode::Agents),
+                        ("Downloads", WorkspaceMode::Downloads),
+                    ] {
+                        if ui.button(label).clicked() {
+                            state.layout.workspace_mode = mode;
+                            state.mark_layout_dirty();
+                            ui.close_menu();
+                        }
+                    }
+                });
+                ui.menu_button("Help", |ui| {
+                    ui.label(format!("HostCode · {}", platform::os_label()));
+                    ui.label("Native window, theme and font follow your OS.");
+                });
+                ui.separator();
                 ui.label(
                     RichText::new("HostCode")
                         .strong()

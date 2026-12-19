@@ -16,6 +16,17 @@ pub fn native_options(renderer: eframe::Renderer) -> NativeOptions {
     #[cfg(target_os = "linux")]
     let viewport = viewport.with_app_id("com.hostcode.HostCode");
 
+    // Windows/Linux: keep the real OS title bar and window buttons so the
+    // app snaps, tiles and minimises exactly like a native app there.
+    // macOS keeps its traffic lights over the full-size content view above.
+    #[cfg(not(target_os = "macos"))]
+    let viewport = viewport
+        .with_decorations(true)
+        .with_close_button(true)
+        .with_minimize_button(true)
+        .with_maximize_button(true)
+        .with_transparent(false);
+
     NativeOptions {
         viewport,
         renderer,
@@ -75,4 +86,42 @@ pub fn os_label() -> &'static str {
     {
         "Desktop"
     }
+}
+
+/// Accent colour matching each OS design language:
+/// Windows Fluent blue, macOS system blue, Linux Adwaita blue.
+pub fn accent_rgb() -> (u8, u8, u8) {
+    #[cfg(target_os = "windows")]
+    { (0, 103, 192) }
+    #[cfg(target_os = "macos")]
+    { (10, 132, 255) }
+    #[cfg(target_os = "linux")]
+    { (53, 132, 228) }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    { (79, 140, 255) }
+}
+
+/// Corner radius matching each OS: Fluent ~4-8, macOS ~10, Adwaita ~9.
+pub fn corner_radius() -> f32 {
+    #[cfg(target_os = "windows")]
+    { 6.0 }
+    #[cfg(target_os = "macos")]
+    { 10.0 }
+    #[cfg(target_os = "linux")]
+    { 9.0 }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    { 6.0 }
+}
+
+/// Native UI font files to try, in order. First existing file wins;
+/// if none exist the built-in font stays (never blocks startup).
+pub fn system_font_paths() -> &'static [&'static str] {
+    #[cfg(target_os = "windows")]
+    { &["C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf"] }
+    #[cfg(target_os = "macos")]
+    { &["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc", "/Library/Fonts/Arial.ttf"] }
+    #[cfg(target_os = "linux")]
+    { &["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf"] }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    { &[] }
 }
