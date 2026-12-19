@@ -259,3 +259,26 @@ work — see the roadmap above.
 - [HOST AI Hinglish Model](https://github.com/xvibaan/host-ai-hinglish-model) — small offline Hinglish LLM experiment
 
 Built in the open as part of HOST AI. Honest status over hype: if a project is staging, paper-mode, or not production-ready, its README says so.
+
+---
+
+[![Release](https://img.shields.io/github/v/release/xvibaan/hostcode)](https://github.com/xvibaan/hostcode/releases/latest) [![Downloads](https://img.shields.io/github/downloads/xvibaan/hostcode/total)](https://github.com/xvibaan/hostcode/releases) [![CI](https://github.com/xvibaan/hostcode/actions/workflows/ci.yml/badge.svg)](https://github.com/xvibaan/hostcode/actions/workflows/ci.yml) [![License](https://img.shields.io/github/license/xvibaan/hostcode)](LICENSE)
+
+## Download HostCode (one click, every PC type)
+
+| Platform | Installer | Portable |
+|---|---|---|
+| Windows 64-bit (x64) | [MSI](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-windows-x64.msi) | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-windows-x64.zip) |
+| Windows 32-bit (x86) | [MSI](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-windows-x86.msi) | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-windows-x86.zip) |
+| Windows ARM64 | [zip](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-windows-arm64.zip) | — |
+| macOS Apple Silicon (ARM64) | [DMG](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-macos-arm64.dmg) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-macos-arm64.tar.gz) |
+| macOS Intel (64-bit) | [DMG](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-macos-x64.dmg) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-macos-x64.tar.gz) |
+| Linux 64-bit (x64) | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-linux-x64.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-linux-x64.tar.gz) |
+| Linux 32-bit (x86) | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-linux-x86.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-linux-x86.tar.gz) |
+| Linux ARM64 | [.deb](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-linux-arm64.deb) | [tar.gz](https://github.com/xvibaan/hostcode/releases/latest/download/HostCode-0.26.0-linux-arm64.tar.gz) |
+
+All versions and SHA-256 checksums: [GitHub Releases](https://github.com/xvibaan/hostcode/releases/latest). macOS has no 32-bit build — Apple dropped 32-bit apps in macOS Catalina.
+
+**Keywords:** Rust code editor, native text editor, cross-platform IDE, LSP client, integrated terminal, syntax highlighting, file explorer, command palette, AI coding agent, no Electron, zero telemetry, Windows editor, macOS editor, Linux editor, 32-bit and 64-bit.
+
+If HostCode is useful to you, starring the repo helps other developers discover it. Issues and pull requests are welcome.
