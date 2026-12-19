@@ -13,7 +13,7 @@ on:
       tag:
         description: "Release tag to create (must match Cargo.toml version)"
         required: true
-        default: "v0.26.1"
+        default: "v0.26.4"
 
 permissions:
   contents: read
@@ -116,6 +116,34 @@ jobs:
           Copy-Item README.md dist/stage/README.md
           Copy-Item packaging/windows/setup-tools.ps1 dist/stage/setup-tools.ps1
           Copy-Item packaging/BUNDLE-PLAN.md dist/stage/BUNDLE-PLAN.md
+          $mesa = 0
+          if ($env:WIXARCH -eq "x64" -or $env:WIXARCH -eq "x86") {
+            $mesaHeaders = @{ "User-Agent" = "hostcode-release"; "Accept" = "application/vnd.github+json" }
+            if ($env:GH_TOKEN) { $mesaHeaders["Authorization"] = "Bearer $env:GH_TOKEN" }
+            $mesaRelease = Invoke-RestMethod -Headers $mesaHeaders -Uri "https://api.github.com/repos/pal1000/mesa-dist-win/releases/tags/26.3.2"
+            $mesaAsset = $mesaRelease.assets | Where-Object { $_.name -eq "mesa3d-26.3.2-release-msvc.7z" } | Select-Object -First 1
+            if (-not $mesaAsset) { throw "mesa3d-26.3.2-release-msvc.7z not found in mesa-dist-win 26.3.2 release" }
+            if (-not $mesaAsset.digest -or -not $mesaAsset.digest.StartsWith("sha256:")) { throw "Mesa asset has no sha256 digest" }
+            $mesaExpected = $mesaAsset.digest.Substring(7).ToLowerInvariant()
+            $mesaArchive = "dist/mesa3d-26.3.2-release-msvc.7z"
+            Invoke-WebRequest -Uri $mesaAsset.browser_download_url -OutFile $mesaArchive
+            $mesaActual = (Get-FileHash -Algorithm SHA256 $mesaArchive).Hash.ToLowerInvariant()
+            if ($mesaActual -ne $mesaExpected) { throw "Mesa sha256 mismatch: expected $mesaExpected, got $mesaActual" }
+            $mesaExtract = "dist/mesa-extract"
+            if (Test-Path $mesaExtract) { Remove-Item $mesaExtract -Recurse -Force }
+            New-Item -ItemType Directory -Force $mesaExtract | Out-Null
+            $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+            if (-not $sevenZip) { $sevenZip = "C:/Program Files/7-Zip/7z.exe" }
+            & $sevenZip x $mesaArchive "-o$mesaExtract" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "7z extraction of Mesa archive failed with exit code $LASTEXITCODE" }
+            Copy-Item "$mesaExtract/$env:WIXARCH/opengl32.dll" dist/stage/
+            Copy-Item "$mesaExtract/$env:WIXARCH/libgallium_wgl.dll" dist/stage/
+            Copy-Item THIRD_PARTY_LICENSES.txt dist/stage/
+            Copy-Item packaging/windows/run-hostcode-software.cmd dist/stage/
+            Copy-Item packaging/windows/run-hostcode-software.ps1 dist/stage/
+            $mesa = 1
+          }
+          
           Compress-Archive -Path dist/stage/* -DestinationPath "dist/HostCode-$env:VERSION-$env:LABEL.zip"
           $wxs = 'packaging/windows/hostcode.wxs'
           if ($env:WIXARCH -eq 'x86') {
@@ -126,7 +154,7 @@ jobs:
           if (-not $candle) { choco install wixtoolset -y --no-progress; $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
           if (-not $candle) { Write-Warning 'WiX not available, zip only'; Remove-Item -Recurse -Force dist/stage; exit 0 }
           $light = Join-Path $candle.DirectoryName 'light.exe'
-          & $candle.FullName -arch $env:WIXARCH "-dVersion=$env:VERSION" "-dStageDir=$PWD\dist\stage" -out dist/hostcode.wixobj $wxs
+          & $candle.FullName -arch $env:WIXARCH "-dVersion=$env:VERSION" "-dMesa=$mesa" "-dStageDir=$PWD\dist\stage" -out dist/hostcode.wixobj $wxs
           if ($LASTEXITCODE -ne 0) { if ($env:WIXARCH -eq 'arm64') { Write-Warning 'ARM64 MSI not supported by WiX v3, zip only'; Remove-Item -Recurse -Force dist/stage -ErrorAction SilentlyContinue; exit 0 } else { exit $LASTEXITCODE } }
           & $light -out "dist/HostCode-$env:VERSION-$env:LABEL.msi" dist/hostcode.wixobj
           if ($LASTEXITCODE -ne 0) { if ($env:WIXARCH -eq 'arm64') { Write-Warning 'ARM64 MSI failed, zip only' } else { exit $LASTEXITCODE } }
