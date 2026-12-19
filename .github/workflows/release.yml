@@ -65,7 +65,7 @@ jobs:
             debarch: arm64
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Resolve version
         id: ver
         shell: bash
@@ -168,7 +168,7 @@ jobs:
           printf 'Package: hostcode\nVersion: %s\nSection: devel\nPriority: optional\nArchitecture: %s\nMaintainer: ViBAAN (HOST AI)\nDepends: libc6, libfontconfig1, libxkbcommon0, libwayland-client0\nDescription: HostCode - fast native Rust code editor\n' "$VERSION" "$DEBARCH" > debroot/DEBIAN/control
           dpkg-deb --build --root-owner-group debroot "dist/HostCode-$VERSION-$LABEL.deb"
           rm -rf dist/stage debroot
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.label }}
           path: dist/*
@@ -190,7 +190,7 @@ jobs:
           TAG="${{ inputs.tag || github.ref_name }}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -198,7 +198,7 @@ jobs:
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -lh
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: HostCode ${{ steps.ver.outputs.tag }}
