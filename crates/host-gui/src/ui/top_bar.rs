@@ -1,0 +1,88 @@
+use egui::{
+    Align, Frame, Layout, Margin, PointerButton, RichText, Sense, Stroke, ViewportCommand,
+};
+
+use crate::platform;
+use crate::state::{AppState, WorkspaceMode};
+use crate::ui::theme;
+
+pub fn render(ctx: &egui::Context, state: &mut AppState) {
+    let cmd_key = platform::cmd_key_label();
+
+    egui::TopBottomPanel::top("hostcode_topbar")
+        .exact_height(40.0)
+        .frame(
+            Frame::none()
+                .fill(theme::BG_PANEL)
+                .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+                .inner_margin(Margin {
+                    left: platform::top_bar_left_inset(),
+                    right: 12.0,
+                    top: 6.0,
+                    bottom: 6.0,
+                }),
+        )
+        .show(ctx, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.label(
+                    RichText::new("HostCode")
+                        .strong()
+                        .size(14.5)
+                        .color(theme::TEXT_PRIMARY),
+                );
+                ui.separator();
+                ui.label(RichText::new(&state.workspace_name).color(theme::TEXT_MUTED));
+                ui.add_space(14.0);
+
+                let prev_mode = state.layout.workspace_mode;
+                ui.selectable_value(&mut state.layout.workspace_mode, WorkspaceMode::Split, "Split")
+                    .on_hover_text(format!("{}+1", cmd_key));
+                ui.selectable_value(
+                    &mut state.layout.workspace_mode,
+                    WorkspaceMode::EditorOnly,
+                    "Editor",
+                )
+                .on_hover_text(format!("{}+2", cmd_key));
+                ui.selectable_value(
+                    &mut state.layout.workspace_mode,
+                    WorkspaceMode::AgentOnly,
+                    "Agent",
+                )
+                .on_hover_text(format!("{}+3", cmd_key));
+                if state.layout.workspace_mode != prev_mode {
+                    state.mark_layout_dirty();
+                }
+
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui
+                        .selectable_label(state.layout.desktop_drawer_open, "Desktop Control")
+                        .on_hover_text(format!(
+                            "Toggle reserved Desktop Control drawer ({}+Shift+D)",
+                            cmd_key
+                        ))
+                        .clicked()
+                    {
+                        state.layout.desktop_drawer_open = !state.layout.desktop_drawer_open;
+                        state.mark_layout_dirty();
+                    }
+                    if ui
+                        .selectable_label(state.layout.sidebar_open, "Sidebar")
+                        .on_hover_text(format!("Toggle sidebar ({}+B)", cmd_key))
+                        .clicked()
+                    {
+                        state.layout.sidebar_open = !state.layout.sidebar_open;
+                        state.mark_layout_dirty();
+                    }
+                    if platform::supports_custom_titlebar_drag() {
+                        let drag_space = ui.available_size();
+                        if drag_space.x > 8.0 {
+                            let resp = ui.allocate_response(drag_space, Sense::drag());
+                            if resp.drag_started_by(PointerButton::Primary) {
+                                ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+                            }
+                        }
+                    }
+                });
+            });
+        });
+}
