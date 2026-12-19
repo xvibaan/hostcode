@@ -12,7 +12,9 @@
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
-        <Directory Id="INSTALLFOLDER" Name="HostCode" />
+        <Directory Id="INSTALLFOLDER" Name="HostCode">
+          <Directory Id="MesaFolder" Name="mesa" />
+        </Directory>
       </Directory>
       <Directory Id="ProgramMenuFolder">
         <Directory Id="ApplicationProgramsFolder" Name="HostCode" />
@@ -36,6 +38,16 @@
       </Component>
     </ComponentGroup>
 
+    <?if $(var.Mesa) = 1 ?>
+    <DirectoryRef Id="MesaFolder">
+      <Component Id="MesaOpenGL" Guid="8E4C7C31-1E56-4D7E-A74F-9C25B418B105" Win64="yes">
+        <File Id="MesaOpengl32" Source="$(var.StageDir)\mesa\opengl32.dll" KeyPath="yes" />
+        <File Id="MesaGallium" Source="$(var.StageDir)\mesa\libgallium_wgl.dll" />
+        <File Id="MesaNotice" Source="$(var.StageDir)\mesa\MESA-NOTICE.md" />
+      </Component>
+    </DirectoryRef>
+    <?endif ?>
+
     <DirectoryRef Id="ApplicationProgramsFolder">
       <Component Id="ApplicationShortcut" Guid="8E4C7C31-1E56-4D7E-A74F-9C25B418B104" Win64="yes">
         <Shortcut Id="HostCodeGuiShortcut"
@@ -51,6 +63,9 @@
     <Feature Id="ProductFeature" Title="HostCode" Level="1">
       <ComponentGroupRef Id="HostCodeComponents" />
       <ComponentRef Id="ApplicationShortcut" />
+      <?if $(var.Mesa) = 1 ?>
+      <ComponentRef Id="MesaOpenGL" />
+      <?endif ?>
     </Feature>
   </Product>
 </Wix>
