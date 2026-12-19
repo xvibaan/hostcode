@@ -33,20 +33,30 @@ fn log_startup(message: &str) {
     }
 }
 
-/// Renderer order: wgpu first (best on real GPUs), glow/OpenGL fallback
-/// for RDP, VMs and no-GPU machines where wgpu adapter creation fails.
-/// HOSTCODE_RENDERER=glow|wgpu forces a single renderer.
-fn renderer_attempts() -> Vec<(&'static str, eframe::Renderer)> {
+/// Renderer order: wgpu GPU first, then wgpu CPU (WARP/llvmpipe software
+/// adapter — real GUI window with no GPU, e.g. Windows Server RDP),
+/// then glow/OpenGL, then terminal fallback.
+/// HOSTCODE_RENDERER=cpu|glow|wgpu forces a single renderer.
+#[derive(Clone, Copy, PartialEq)]
+enum Attempt {
+    Gpu,
+    Cpu,
+    Glow,
+}
+
+fn renderer_attempts() -> Vec<(&'static str, Attempt)> {
     match std::env::var("HOSTCODE_RENDERER")
         .unwrap_or_default()
         .to_ascii_lowercase()
         .as_str()
     {
-        "glow" | "opengl" => vec![("glow", eframe::Renderer::Glow)],
-        "wgpu" => vec![("wgpu", eframe::Renderer::Wgpu)],
+        "glow" | "opengl" => vec![("glow", Attempt::Glow)],
+        "wgpu" | "gpu" => vec![("wgpu", Attempt::Gpu)],
+        "cpu" | "warp" | "software" => vec![("wgpu-cpu", Attempt::Cpu)],
         _ => vec![
-            ("wgpu", eframe::Renderer::Wgpu),
-            ("glow", eframe::Renderer::Glow),
+            ("wgpu", Attempt::Gpu),
+            ("wgpu-cpu", Attempt::Cpu),
+            ("glow", Attempt::Glow),
         ],
     }
 }
@@ -77,12 +87,23 @@ fn main() -> eframe::Result {
     }
 
     let mut last_error = None;
-    for (name, renderer) in renderer_attempts() {
+    for (name, attempt) in renderer_attempts() {
+        let options = match attempt {
+            Attempt::Gpu => platform::native_options(eframe::Renderer::Wgpu),
+            Attempt::Glow => platform::native_options(eframe::Renderer::Glow),
+            Attempt::Cpu => match tokio_rt.block_on(platform::cpu_native_options()) {
+                Some(options) => options,
+                None => {
+                    eprintln!("HostCode: no CPU fallback adapter on this machine; trying fallback");
+                    continue;
+                }
+            },
+        };
         let handle = handle.clone();
         let startup_files = startup_files.clone();
         let result = eframe::run_native(
             "HostCode",
-            platform::native_options(renderer),
+            options,
             Box::new(move |cc| {
                 ui::theme::apply(&cc.egui_ctx);
                 Ok(Box::new(app::HostCodeApp::new(cc, handle, startup_files)))
