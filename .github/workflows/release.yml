@@ -111,6 +111,8 @@ jobs:
           Copy-Item LICENSE dist/stage/LICENSE
           Copy-Item NOTICE.md dist/stage/NOTICE.md
           Copy-Item README.md dist/stage/README.md
+          Copy-Item packaging/windows/setup-tools.ps1 dist/stage/setup-tools.ps1
+          Copy-Item packaging/BUNDLE-PLAN.md dist/stage/BUNDLE-PLAN.md
           Compress-Archive -Path dist/stage/* -DestinationPath "dist/HostCode-$env:VERSION-$env:LABEL.zip"
           $wxs = 'packaging/windows/hostcode.wxs'
           if ($env:WIXARCH -eq 'x86') {
