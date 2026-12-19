@@ -141,6 +141,8 @@ jobs:
             Copy-Item THIRD_PARTY_LICENSES.txt dist/stage/
             Copy-Item packaging/windows/run-hostcode-software.cmd dist/stage/
             Copy-Item packaging/windows/run-hostcode-software.ps1 dist/stage/
+            Remove-Item $mesaArchive -Force
+            Remove-Item $mesaExtract -Recurse -Force
             $mesa = 1
           }
           
