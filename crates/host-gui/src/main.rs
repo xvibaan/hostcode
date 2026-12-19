@@ -1,9 +1,13 @@
 mod app;
 mod desktop_control;
+mod downloads;
+mod editor_io;
 mod platform;
 mod runtime;
 mod state;
 mod ui;
+
+use std::path::PathBuf;
 
 use tracing_subscriber::EnvFilter;
 
@@ -14,6 +18,8 @@ fn main() -> eframe::Result {
                 .unwrap_or_else(|_| EnvFilter::new("hostcode_gui=info")),
         )
         .init();
+
+    let startup_files: Vec<PathBuf> = std::env::args().skip(1).map(PathBuf::from).collect();
 
     let tokio_rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -28,7 +34,7 @@ fn main() -> eframe::Result {
         native_options,
         Box::new(move |cc| {
             ui::theme::apply(&cc.egui_ctx);
-            Ok(Box::new(app::HostCodeApp::new(cc, handle)))
+            Ok(Box::new(app::HostCodeApp::new(cc, handle, startup_files)))
         }),
     );
 

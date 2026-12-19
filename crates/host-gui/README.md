@@ -1,23 +1,27 @@
 # `host-gui` (`hostcode-gui`)
 
-Isolated native Windows, macOS, and Linux desktop window crate for HostCode, built with `eframe`/`egui` (`wgpu`) and `tokio`.
+Native Windows, macOS, and Linux desktop GUI crate for HostCode, built with `eframe`/`egui` (`wgpu`) and `tokio`, wired directly to `host-core`, `host-ai-api`, and `host-agent`.
 
-All external GUI and async dependencies live exclusively inside `crates/host-gui/Cargo.toml` so `host-core`, `host-app`, `host-ai-api`, and `host-agent` remain zero-dependency.
+All external GUI and async dependencies live exclusively inside `crates/host-gui/Cargo.toml` so `host-core`, `host-app`, `host-ai-api`, and `host-agent` remain strictly zero-dependency.
 
 ## Highlights
-- Native GPU rendering (`DX12`/`Vulkan` on Windows, `Metal` on macOS, `Vulkan` over Wayland/X11 on Linux)
-- Integrated macOS full-size content view top bar (74px traffic-light inset) and native window chrome on Windows and Linux (with Wayland/X11 `app_id = com.hostcode.HostCode`)
-- Collapsible sidebar (`Files`, `Sessions`, `Slots`), multi-tab code editor, async agent stream, and status bar
-- Persisted layout settings (`layout.json` stored in the OS config directory / Linux XDG config dir)
-- Reserved, disabled **Desktop Control** slot (`src/desktop_control/mod.rs` + `--features desktop-control`) with zero OS automation, capture, input injection, or permission prompts
+- **Disk-backed Code Editor**: Open files from disk or the workspace explorer (`host-core::explorer`), edit with live dirty/modified tracking, atomic Save (`Cmd/Ctrl+S`), Save As (`Cmd/Ctrl+Shift+S`), Reload, unsaved-changes close guard, and cross-platform path handling.
+- **Real Agent Panel**: Wired to `host-agent` (`chat`, `tooloop`, `sandbox`, `CurlTransport`) and `host-ai-api` (`runtime::Runtime`), supporting offline Mission Plan runs, live Chat, and sandboxed Tool Loop with explicit workspace trust and cancellation.
+- **Trust-Gated Terminal Panel**: Backed by `host-core::terminal::run_in_workspace` (fail-closed when untrusted, safe tokenized execution with no shell interpolation, 64 KiB output cap, secret redaction, and command history).
+- **Agents Control Center**: Full GUI over `host-ai-api` (`ControlState` model slots & offline mode, `Manager` bounded parallel teams & missions, `Board` verification-gated tasks, `Doctor` live preflight checks, and `Memory` secret-refusing notes).
+- **Downloads Hub**: Hardware-tiered local model recommendations (`host_ai_api::local_tier`), explicit user-initiated Ollama model pulls with NDJSON progress streaming, direct HTTPS downloads via `curl` with live progress, cancellation, atomic `.part` finalize, and pure-Rust SHA-256 verification.
+- **Desktop Control OFF by default**: Reserved, disabled slot (`src/desktop_control/mod.rs` + `--features desktop-control`) with zero OS automation, capture, input injection, or permission prompts.
 
 ## Keyboard Shortcuts
 - `Cmd/Ctrl + B` — Toggle sidebar
-- `Cmd/Ctrl + Shift + D` — Toggle reserved Desktop Control drawer
-- `Cmd/Ctrl + 1` / `2` / `3` — Switch workspace mode (`Split`, `Editor`, `Agent`)
-- `Cmd/Ctrl + N` — New editor tab
-- `Cmd/Ctrl + W` — Close active editor tab
-- `Cmd/Ctrl + S` — Mark active buffer saved (in-memory)
+- `Cmd/Ctrl + J` — Toggle integrated terminal panel
+- `Cmd/Ctrl + Shift + D` — Toggle reserved Desktop Control drawer (disabled)
+- `Cmd/Ctrl + 1` / `2` / `3` / `4` / `5` — Switch workspace mode (`Split`, `Editor`, `Agent`, `Agents Hub`, `Downloads`)
+- `Cmd/Ctrl + N` — New untitled editor tab
+- `Cmd/Ctrl + O` — Open file from disk
+- `Cmd/Ctrl + W` — Close active editor tab (prompts if unsaved)
+- `Cmd/Ctrl + S` — Save active tab to disk (opens Save As if untitled)
+- `Cmd/Ctrl + Shift + S` — Save active tab As
 
 ## Prerequisites
 - **Windows:** Rust (`rustup`, MSVC target) + Visual Studio Build Tools (C++ workload).
@@ -30,9 +34,10 @@ All external GUI and async dependencies live exclusively inside `crates/host-gui
 ## Run from Repo Root
 
 ```bash
-cargo check --workspace
-cargo check -p host-gui
-cargo check -p host-gui --features desktop-control
-cargo run -p host-gui
-cargo build --release -p host-gui
+cargo build --workspace --locked
+cargo test --workspace --locked
+cargo check -p host-gui --locked
+cargo check -p host-gui --features desktop-control --locked
+cargo run -p host-gui -- README.md
+cargo build --workspace --release --locked
 ```

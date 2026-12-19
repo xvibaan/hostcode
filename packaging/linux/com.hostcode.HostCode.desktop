@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=HostCode
+Comment=Native Rust Code Editor and AI Workbench
+Exec=hostcode-gui %F
+Terminal=false
+Categories=Development;IDE;TextEditor;
+StartupWMClass=com.hostcode.HostCode

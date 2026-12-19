@@ -9,6 +9,8 @@ pub struct CheckResult{pub name:String,pub health:Health,pub detail:String}
 pub struct Doctor{results:Vec<CheckResult>}
 impl Doctor{
  pub fn new()->Self{Self::default()}
+ pub fn results(&self)->&[CheckResult]{&self.results}
+ pub fn clear(&mut self){self.results.clear()}
  pub fn check(&mut self,name:&str,health:Health,detail:&str){
   self.results.push(CheckResult{name:name.into(),health,detail:detail.into()});}
  pub fn counts(&self)->(usize,usize,usize){

@@ -16,22 +16,22 @@ pub fn apply(ctx: &egui::Context) {
     visuals.extreme_bg_color = BG_CANVAS;
     visuals.override_text_color = Some(TEXT_PRIMARY);
     visuals.selection.bg_fill = ACCENT_PRIMARY.gamma_multiply(0.32);
-    visuals.selection.stroke = Stroke::new(1.0, ACCENT_PRIMARY);
+    visuals.selection.stroke = Stroke::new(1.0_f32, ACCENT_PRIMARY);
 
     visuals.widgets.noninteractive.bg_fill = BG_PANEL;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER_SUBTLE);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
     visuals.widgets.noninteractive.rounding = Rounding::same(6.0);
 
     visuals.widgets.inactive.bg_fill = BG_SURFACE;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER_SUBTLE);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
     visuals.widgets.inactive.rounding = Rounding::same(6.0);
 
     visuals.widgets.hovered.bg_fill = Color32::from_rgb(39, 48, 62);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, ACCENT_PRIMARY);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, ACCENT_PRIMARY);
     visuals.widgets.hovered.rounding = Rounding::same(6.0);
 
     visuals.widgets.active.bg_fill = Color32::from_rgb(45, 58, 78);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT_SECONDARY);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT_SECONDARY);
     visuals.widgets.active.rounding = Rounding::same(6.0);
 
     ctx.set_visuals(visuals);

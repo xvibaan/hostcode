@@ -11,7 +11,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
         .frame(
             Frame::none()
                 .fill(theme::BG_PANEL)
-                .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+                .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
                 .inner_margin(Margin::same(12.0)),
         )
         .show(ctx, |ui| {
@@ -29,7 +29,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
 
             Frame::none()
                 .fill(theme::BG_SURFACE)
-                .stroke(Stroke::new(1.0, theme::BORDER_SUBTLE))
+                .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
                 .rounding(Rounding::same(8.0))
                 .inner_margin(Margin::same(10.0))
                 .show(ui, |ui| {
@@ -45,11 +45,16 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
                     );
                     ui.add_space(6.0);
                     let flag_text = if state.desktop_control.feature_compiled {
-                        "Feature gate: desktop-control (stubbed)"
+                        "Feature gate: desktop-control (stubbed / off)"
                     } else {
                         "Feature gate: off (default)"
                     };
-                    ui.label(RichText::new(flag_text).monospace().small().color(theme::TEXT_MUTED));
+                    ui.label(
+                        RichText::new(flag_text)
+                            .monospace()
+                            .small()
+                            .color(theme::TEXT_MUTED),
+                    );
                 });
 
             ui.add_space(12.0);

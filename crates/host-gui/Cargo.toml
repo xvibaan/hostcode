@@ -14,9 +14,13 @@ path = "src/main.rs"
 [features]
 default = []
 # Reserved feature flag for a future OS desktop-control backend.
+# Kept OFF by default; no desktop automation is enabled.
 desktop-control = []
 
 [dependencies]
+host-core = { path = "../host-core" }
+host-ai-api = { path = "../host-ai-api" }
+host-agent = { path = "../host-agent" }
 directories = "5.0"
 eframe = { version = "0.30", default-features = false, features = ["default_fonts", "wgpu"] }
 egui = "0.30"

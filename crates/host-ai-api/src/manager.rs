@@ -11,6 +11,9 @@ pub struct Team{pub name:String,pub agents:usize}
 pub struct Manager{teams:Vec<Team>,missions:Vec<Mission>,next:u64,pub max_parallel:usize,round_open:bool}
 impl Manager{
  pub fn new(max_parallel:usize)->Self{Self{max_parallel:max_parallel.max(1),next:1,..Default::default()}}
+ pub fn teams(&self)->&[Team]{&self.teams}
+ pub fn missions(&self)->&[Mission]{&self.missions}
+ pub fn is_round_open(&self)->bool{self.round_open}
  pub fn add_team(&mut self,name:&str,agents:usize)->Result<(),String>{
   if agents<2{return Err("team needs at least two agents".into())}
   if self.teams.iter().any(|t|t.name==name){return Err("duplicate team".into())}

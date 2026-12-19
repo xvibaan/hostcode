@@ -9,6 +9,7 @@ pub struct Task{pub id:u64,pub title:String,pub state:TaskState,pub proof:String
 pub struct Board{tasks:Vec<Task>,next:u64}
 impl Board{
  pub fn new()->Self{Self{next:1,..Default::default()}}
+ pub fn tasks(&self)->&[Task]{&self.tasks}
  pub fn add(&mut self,title:&str)->u64{let id=self.next;self.next+=1;
   self.tasks.push(Task{id,title:title.into(),state:TaskState::Open,proof:String::new()});id}
  pub fn activate(&mut self,id:u64)->Result<(),String>{

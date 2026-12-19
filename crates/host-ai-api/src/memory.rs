@@ -7,6 +7,7 @@ pub struct Note{pub topic:String,pub text:String}
 pub struct Memory{notes:Vec<Note>}
 impl Memory{
  pub fn new()->Self{Self::default()}
+ pub fn notes(&self)->&[Note]{&self.notes}
  pub fn add(&mut self,topic:&str,text:&str)->Result<(),String>{
   if crate::config_contains_secret(text)||crate::config_contains_secret(topic){
    return Err("secret-looking note refused".into())}
