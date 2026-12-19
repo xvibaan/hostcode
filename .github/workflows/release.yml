@@ -1,8 +1,9 @@
 name: Release installers
 
 # One-click downloads: push a tag like v0.26.0, or run this workflow
-# manually from the Actions tab. It builds Windows, macOS and Linux
-# installers and publishes them on a GitHub Release.
+# manually from the Actions tab. Builds 64-bit and 32-bit installers
+# for Windows and Linux, plus macOS Apple Silicon and Intel (macOS has
+# no 32-bit support since Catalina, so no 32-bit Mac build exists).
 on:
   push:
     tags: ["v*"]
@@ -34,6 +35,11 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             label: windows-x64
+            wixarch: x64
+          - os: windows-latest
+            target: i686-pc-windows-msvc
+            label: windows-x86
+            wixarch: x86
           - os: macos-latest
             target: aarch64-apple-darwin
             label: macos-arm64
@@ -43,6 +49,11 @@ jobs:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             label: linux-x64
+            debarch: amd64
+          - os: ubuntu-22.04
+            target: i686-unknown-linux-gnu
+            label: linux-x86
+            debarch: i386
     steps:
       - uses: actions/checkout@v4
       - name: Resolve version
@@ -58,18 +69,31 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.label }}
-      - name: Linux system libraries
-        if: runner.os == 'Linux'
+      - name: Linux system libraries (64-bit)
+        if: runner.os == 'Linux' && matrix.debarch == 'amd64'
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libasound2-dev libssl-dev
+      - name: Linux system libraries (32-bit)
+        if: runner.os == 'Linux' && matrix.debarch == 'i386'
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib pkg-config libfontconfig1-dev:i386 libxkbcommon-dev:i386 libwayland-dev:i386 libx11-dev:i386 libxcursor-dev:i386 libxrandr-dev:i386 libxi-dev:i386 libgl1-mesa-dev:i386 libasound2-dev:i386 libssl-dev:i386
       - name: Build release binaries
+        env:
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_PATH: ${{ matrix.debarch == 'i386' && '/usr/lib/i386-linux-gnu/pkgconfig' || '' }}
+          CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER: gcc
+          CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-m32"
         run: cargo build --release --locked -p host-app -p host-gui --target ${{ matrix.target }}
       - name: Package Windows (MSI + zip)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
           VERSION: ${{ steps.ver.outputs.version }}
+          LABEL: ${{ matrix.label }}
+          WIXARCH: ${{ matrix.wixarch }}
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force dist/stage | Out-Null
@@ -78,15 +102,20 @@ jobs:
           Copy-Item LICENSE dist/stage/LICENSE
           Copy-Item NOTICE.md dist/stage/NOTICE
           Copy-Item README.md dist/stage/README.md
-          Compress-Archive -Path dist/stage/* -DestinationPath "dist/HostCode-$env:VERSION-windows-x64.zip"
+          Compress-Archive -Path dist/stage/* -DestinationPath "dist/HostCode-$env:VERSION-$env:LABEL.zip"
+          $wxs = 'packaging/windows/hostcode.wxs'
+          if ($env:WIXARCH -eq 'x86') {
+            (Get-Content $wxs -Raw) -replace 'ProgramFiles64Folder','ProgramFilesFolder' -replace 'Win64="yes"','Win64="no"' | Set-Content dist/hostcode-x86.wxs
+            $wxs = 'dist/hostcode-x86.wxs'
+          }
           $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $candle) { choco install wixtoolset -y --no-progress; $candle = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' | Select-Object -First 1 }
           $light = Join-Path $candle.DirectoryName 'light.exe'
-          & $candle.FullName -arch x64 "-dVersion=$env:VERSION" "-dStageDir=$PWD\dist\stage" -out dist/hostcode.wixobj packaging/windows/hostcode.wxs
+          & $candle.FullName -arch $env:WIXARCH "-dVersion=$env:VERSION" "-dStageDir=$PWD\dist\stage" -out dist/hostcode.wixobj $wxs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $light -out "dist/HostCode-$env:VERSION-windows-x64.msi" dist/hostcode.wixobj
+          & $light -out "dist/HostCode-$env:VERSION-$env:LABEL.msi" dist/hostcode.wixobj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Remove-Item -Recurse dist/stage, dist/hostcode.wixobj
+          Remove-Item -Recurse -Force dist/stage, dist/hostcode.wixobj, dist/hostcode-x86.wxs -ErrorAction SilentlyContinue
       - name: Package macOS (DMG + tar.gz)
         if: runner.os == 'macOS'
         env:
@@ -110,17 +139,19 @@ jobs:
         if: runner.os == 'Linux'
         env:
           VERSION: ${{ steps.ver.outputs.version }}
+          LABEL: ${{ matrix.label }}
+          DEBARCH: ${{ matrix.debarch }}
         run: |
           set -euo pipefail
           mkdir -p dist/stage debroot/DEBIAN debroot/usr/bin debroot/usr/share/applications debroot/usr/share/doc/hostcode
           cp "target/${{ matrix.target }}/release/hostcode" "target/${{ matrix.target }}/release/hostcode-gui" dist/stage/
           cp LICENSE NOTICE.md README.md dist/stage/
-          tar -czf "dist/HostCode-$VERSION-linux-x64.tar.gz" -C dist/stage .
+          tar -czf "dist/HostCode-$VERSION-$LABEL.tar.gz" -C dist/stage .
           cp dist/stage/hostcode dist/stage/hostcode-gui debroot/usr/bin/
           cp packaging/linux/hostcode.desktop debroot/usr/share/applications/ || printf '[Desktop Entry]\nType=Application\nName=HostCode\nExec=hostcode-gui\nCategories=Development;IDE;\nTerminal=false\n' > debroot/usr/share/applications/hostcode.desktop
           cp LICENSE NOTICE.md README.md debroot/usr/share/doc/hostcode/
-          printf 'Package: hostcode\nVersion: %s\nSection: devel\nPriority: optional\nArchitecture: amd64\nMaintainer: ViBAAN (HOST AI)\nDepends: libc6, libfontconfig1, libxkbcommon0, libwayland-client0\nDescription: HostCode - fast native Rust code editor\n' "$VERSION" > debroot/DEBIAN/control
-          dpkg-deb --build --root-owner-group debroot "dist/HostCode-$VERSION-linux-x64.deb"
+          printf 'Package: hostcode\nVersion: %s\nSection: devel\nPriority: optional\nArchitecture: %s\nMaintainer: ViBAAN (HOST AI)\nDepends: libc6, libfontconfig1, libxkbcommon0, libwayland-client0\nDescription: HostCode - fast native Rust code editor\n' "$VERSION" "$DEBARCH" > debroot/DEBIAN/control
+          dpkg-deb --build --root-owner-group debroot "dist/HostCode-$VERSION-$LABEL.deb"
           rm -rf dist/stage debroot
       - uses: actions/upload-artifact@v4
         with:
@@ -161,10 +192,13 @@ jobs:
 
             | Platform | Installer | Portable |
             |---|---|---|
-            | Windows x64 | [HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.zip) |
-            | macOS Apple Silicon | [HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.tar.gz) |
-            | macOS Intel | [HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.tar.gz) |
-            | Linux x64 | [HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.tar.gz) |
+            | Windows 64-bit | [HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x64.zip) |
+            | Windows 32-bit | [HostCode-${{ steps.ver.outputs.version }}-windows-x86.msi](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x86.msi) | [zip](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-windows-x86.zip) |
+            | macOS Apple Silicon (64-bit) | [HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-arm64.tar.gz) |
+            | macOS Intel (64-bit) | [HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.dmg) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-macos-x64.tar.gz) |
+            | Linux 64-bit | [HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x64.tar.gz) |
+            | Linux 32-bit | [HostCode-${{ steps.ver.outputs.version }}-linux-x86.deb](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x86.deb) | [tar.gz](${{ github.server_url }}/${{ github.repository }}/releases/download/${{ steps.ver.outputs.tag }}/HostCode-${{ steps.ver.outputs.version }}-linux-x86.tar.gz) |
 
+            macOS has no 32-bit build: Apple dropped 32-bit apps in macOS Catalina.
             Verify downloads with `SHA256SUMS.txt` attached below.
             Note: builds are not code-signed yet, so Windows SmartScreen / macOS Gatekeeper may warn on first launch (right-click > Open on macOS).
