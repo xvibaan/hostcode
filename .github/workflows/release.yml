@@ -109,7 +109,7 @@ jobs:
           Copy-Item "target/${{ matrix.target }}/release/hostcode.exe" dist/stage/
           Copy-Item "target/${{ matrix.target }}/release/hostcode-gui.exe" dist/stage/
           Copy-Item LICENSE dist/stage/LICENSE
-          Copy-Item NOTICE.md dist/stage/NOTICE
+          Copy-Item NOTICE.md dist/stage/NOTICE.md
           Copy-Item README.md dist/stage/README.md
           Compress-Archive -Path dist/stage/* -DestinationPath "dist/HostCode-$env:VERSION-$env:LABEL.zip"
           $wxs = 'packaging/windows/hostcode.wxs'
