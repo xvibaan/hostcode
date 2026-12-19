@@ -125,7 +125,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { if ($env:WIXARCH -eq 'arm64') { Write-Warning 'ARM64 MSI not supported by WiX v3, zip only'; Remove-Item -Recurse -Force dist/stage -ErrorAction SilentlyContinue; exit 0 } else { exit $LASTEXITCODE } }
           & $light -out "dist/HostCode-$env:VERSION-$env:LABEL.msi" dist/hostcode.wixobj
           if ($LASTEXITCODE -ne 0) { if ($env:WIXARCH -eq 'arm64') { Write-Warning 'ARM64 MSI failed, zip only' } else { exit $LASTEXITCODE } }
-          Remove-Item -Recurse -Force dist/stage, dist/hostcode.wixobj, dist/hostcode-x86.wxs -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force dist/stage, dist/hostcode.wixobj, dist/hostcode-x86.wxs, dist/*.wixpdb -ErrorAction SilentlyContinue
       - name: Package macOS (DMG + tar.gz)
         if: runner.os == 'macOS'
         env:
