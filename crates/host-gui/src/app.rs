@@ -21,7 +21,12 @@ impl HostCodeApp {
         startup_files: Vec<PathBuf>,
     ) -> Self {
         let provider = desktop_control::default_provider();
-        let state = AppState::new(provider.snapshot(), startup_files);
+        let mut state = AppState::new(provider.snapshot(), startup_files);
+        let renderer = crate::platform::describe_active_renderer(cc);
+        tracing::info!("{}", renderer.detail_line);
+        eprintln!("HostCode: {}", renderer.detail_line);
+        crate::log_startup(&renderer.detail_line);
+        state.renderer_label = renderer.status_label;
         let runtime = RuntimeBridge::spawn(tokio_handle, cc.egui_ctx.clone());
 
         // Probe local Ollama loopback on startup (read-only local check; no downloads).

@@ -1,0 +1,160 @@
+THIRD-PARTY SOFTWARE LICENSES AND NOTICES
+=========================================
+
+This file covers the third-party software components fetched or redistributed
+to enable CPU software rendering (Mesa3D llvmpipe) for HostCode on Windows
+Server 2019 over RDP without a GPU.
+
+-------------------------------------------------------------------------------
+REDISTRIBUTION OBLIGATIONS SUMMARY
+-------------------------------------------------------------------------------
+
+1. If you redistribute HostCode together with Mesa3D binaries (`opengl32.dll`
+   and `libgallium_wgl.dll`):
+   - You MUST include this `THIRD_PARTY_LICENSES.txt` file (retaining the Mesa
+     MIT copyright/license notice, the LLVM Apache-2.0 with LLVM-exception
+     notice, and the pal1000/mesa-dist-win MIT notice) alongside the binaries.
+   - Do NOT refer to Mesa as "MesaGL" (per Mesa / Khronos trademark guidance;
+     call it "Mesa" or "The Mesa 3-D graphics library").
+   - Because `dxil.dll` is intentionally NOT extracted or redistributed, no
+     Microsoft proprietary DirectX Shader Compiler redistributable license
+     applies.
+   - If you choose `-Flavor mingw` (default), the DLLs are built with
+     MSYS2/MinGW-w64 (GCC Runtime Library Exception applies to compiled code;
+     no VC++ Redistributable is needed, and no GPL copyleft obligation is
+     triggered for HostCode).
+   - If you choose `-Flavor msvc`, end users must have the Microsoft Visual C++
+     2015-2022 Redistributable (x64) installed on Windows Server 2019; do not
+     redistribute individual VC++ runtime DLLs without complying with
+     Microsoft's Visual Studio redistributable terms.
+
+2. If you commit only the scripts and source patches to the repository (without
+   committing `opengl32.dll` / `libgallium_wgl.dll`), keeping this file in the
+   repository ensures any downstream build or release bundle automatically
+   carries the required notices when `fetch-mesa-llvmpipe.ps1` runs.
+
+-------------------------------------------------------------------------------
+1. THE MESA 3-D GRAPHICS LIBRARY (Mesa 26.3.2 — opengl32.dll, libgallium_wgl.dll)
+-------------------------------------------------------------------------------
+
+Upstream: https://www.mesa3d.org/
+Source:   https://gitlab.freedesktop.org/mesa/mesa
+Docs:     https://docs.mesa3d.org/license.html
+License:  MIT License (core Mesa and Gallium / llvmpipe drivers)
+
+Copyright (C) 1999-2007  Brian Paul   All Rights Reserved.
+Copyright (C) 2008-2026  Mesa3D Contributors (see upstream git history and
+`licenses/` directory in the Mesa source tree).
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Trademark Notice (from docs.mesa3d.org/license.html):
+OpenGL is a trademark or registered trademark of Hewlett Packard Enterprise in
+the United States and/or other countries worldwide. Mesa is not formally
+conformant on all combinations of drivers and hardware; refer to the library as
+"Mesa" or "The Mesa 3-D graphics library" (not "MesaGL").
+
+-------------------------------------------------------------------------------
+2. LLVM PROJECT (statically linked inside Mesa llvmpipe / libgallium_wgl.dll)
+-------------------------------------------------------------------------------
+
+Upstream: https://llvm.org/
+License:  Apache License v2.0 with LLVM Exceptions
+SPDX:     Apache-2.0 WITH LLVM-exception
+
+Copyright (c) 2003-2026 LLVM Project Contributors.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not
+use this file except in compliance with the License. You may obtain a copy of
+the License at:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.
+
+---- LLVM Exceptions to the Apache 2.0 License ----
+
+As an exception, if, as a result of your compiling your source code, portions
+of this Software are embedded into an Object form of such source code, you may
+redistribute such embedded portions in such Object form without complying with
+the conditions of Sections 4(a), 4(b) and 4(d) of the License.
+
+In addition, if you combine or link compiled forms of this Software with
+software that is licensed under the GPLv2 ("Combined Software") and if a court
+of competent jurisdiction determines that the patent provision (Section 3), the
+indemnification provision (Section 9), or other Section 4 provisions of the
+GPLv2 conflict with the conditions of this License, you may retroactively and
+prospectively choose to deem waived or otherwise exclude such Section(s) of
+the License, but only in their entirety and only with respect to the Combined
+Software.
+
+-------------------------------------------------------------------------------
+3. MESA-DIST-WIN (Pre-built Windows Mesa3D Packaging & Build Scripts, v26.3.2)
+-------------------------------------------------------------------------------
+
+Upstream: https://github.com/pal1000/mesa-dist-win
+Release:  https://github.com/pal1000/mesa-dist-win/releases/tag/26.3.2
+License:  MIT License
+
+Copyright (c) pal1000 and contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+-------------------------------------------------------------------------------
+4. MINGW-W64 & GCC RUNTIME (Default `-Flavor mingw` Mesa3D build only)
+-------------------------------------------------------------------------------
+
+Upstream: https://www.mingw-w64.org/ and https://gcc.gnu.org/
+Licenses: ZPL-2.1 / MIT / Public Domain (MinGW-w64 runtime) and GPL-3.0-or-later
+          WITH GCC-exception-3.1 (GCC runtime libraries).
+
+Under the GCC Runtime Library Exception 3.1, distributing compiled binaries
+(such as `opengl32.dll` and `libgallium_wgl.dll`) built with GCC/MinGW-w64 does
+not impose GPL copyleft terms on HostCode.
+
+-------------------------------------------------------------------------------
+5. RUST GUI CRATES ALREADY IN `crates/host-gui` (UNCHANGED)
+-------------------------------------------------------------------------------
+
+No new Rust crate dependencies were added by this bundle. The existing GUI
+stack in `crates/host-gui/Cargo.toml` (`eframe 0.30.0`, `egui 0.30.0`,
+`egui-wgpu 0.30.0`, `egui_glow 0.30.0`, `wgpu 23.0.1`, `glutin 0.32.3`,
+`winit 0.30.13`, `tokio`, `serde`, `tracing`) is dual-licensed under MIT OR
+Apache-2.0 (see `Cargo.lock` and upstream crates for individual notices).
+The core crates (`host-core`, `host-app`, `host-ai-api`, `host-agent`) remain
+strictly zero-dependency MIT.

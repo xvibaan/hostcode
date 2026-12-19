@@ -306,6 +306,7 @@ pub struct AppState {
 
     // Status & reserved desktop control
     pub status_notice: Option<String>,
+    pub renderer_label: String,
     pub desktop_control: DesktopControlSnapshot,
 }
 
@@ -404,6 +405,7 @@ impl AppState {
             custom_download_sha256: String::new(),
             downloads_notice: None,
             status_notice: None,
+            renderer_label: crate::platform::os_label().to_string(),
             desktop_control,
         };
 
