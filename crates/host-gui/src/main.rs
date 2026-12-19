@@ -176,14 +176,29 @@ fn main() -> eframe::Result {
         };
         let handle = handle.clone();
         let startup_files = startup_files.clone();
-        let result = eframe::run_native(
-            "HostCode",
-            options,
-            Box::new(move |cc| {
-                ui::theme::apply(&cc.egui_ctx);
-                Ok(Box::new(app::HostCodeApp::new(cc, handle, startup_files)))
-            }),
-        );
+        // eframe's glow integration panics (expect) when glutin finds no
+        // matching config instead of returning Err; catch it so the next
+        // fallback (or terminal workbench) still runs instead of crashing.
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            eframe::run_native(
+                "HostCode",
+                options,
+                Box::new(move |cc| {
+                    ui::theme::apply(&cc.egui_ctx);
+                    Ok(Box::new(app::HostCodeApp::new(cc, handle, startup_files)))
+                }),
+            )
+        }))
+        .unwrap_or_else(|panic| {
+            let msg = panic
+                .downcast_ref::<&str>()
+                .map(|s| s.to_string())
+                .or_else(|| panic.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown panic".to_string());
+            Err(eframe::Error::AppCreation(
+                format!("renderer {name} panicked: {msg}").into(),
+            ))
+        });
         match result {
             Ok(()) => {
                 drop(tokio_rt);

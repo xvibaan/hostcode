@@ -30,6 +30,8 @@ REM Force HostCode to use glow with Mesa3D llvmpipe (CPU OpenGL 4.5).
 set "HOSTCODE_RENDERER=llvmpipe"
 set "GALLIUM_DRIVER=llvmpipe"
 set "LIBGL_ALWAYS_SOFTWARE=1"
+set "MESA_GL_VERSION_OVERRIDE=4.5"
+set "MESA_GLSL_VERSION_OVERRIDE=450"
 
 REM Optional: uncomment or set LP_NUM_THREADS before calling this script to cap
 REM CPU threads on shared multi-user RDSH servers (e.g. set LP_NUM_THREADS=4).

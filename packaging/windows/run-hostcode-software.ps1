@@ -59,6 +59,8 @@ Run:
 $env:HOSTCODE_RENDERER = "llvmpipe"
 $env:GALLIUM_DRIVER = "llvmpipe"
 $env:LIBGL_ALWAYS_SOFTWARE = "1"
+$env:MESA_GL_VERSION_OVERRIDE = "4.5"
+$env:MESA_GLSL_VERSION_OVERRIDE = "450"
 if ($Threads -gt 0) {
     $env:LP_NUM_THREADS = "$Threads"
 }

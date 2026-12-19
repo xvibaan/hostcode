@@ -77,9 +77,24 @@ pub fn gpu_native_options() -> NativeOptions {
 }
 
 /// OpenGL (`glow`) options configured for software rendering (e.g. Mesa `llvmpipe`).
+///
+/// `hardware_acceleration` must stay `Preferred`, never `Off`: eframe maps
+/// `Off` to glutin `prefer_hardware_accelerated(Some(false))`, which on WGL
+/// becomes `ACCELERATION_ARB = NO_ACCELERATION_ARB`. Mesa llvmpipe's WGL ICD
+/// reports `FULL_ACCELERATION_ARB` for its pixel formats (it is a full ICD,
+/// just CPU-backed), so the `Off` filter matches zero configs and eframe
+/// panics with "failed to find matching configuration for creating glutin
+/// config" on Windows Server 2019 RDP. `Preferred` applies no acceleration
+/// filter, so Mesa's configs match; `GALLIUM_DRIVER=llvmpipe` (set by
+/// [`configure_mesa_llvmpipe_env`]) is what actually pins rendering to CPU.
 pub fn glow_software_native_options() -> NativeOptions {
     let mut options = native_options(eframe::Renderer::Glow);
-    options.hardware_acceleration = eframe::HardwareAcceleration::Off;
+    options.hardware_acceleration = eframe::HardwareAcceleration::Preferred;
+    // Minimal framebuffer: no MSAA/depth/stencil demands that a software
+    // WGL config might not offer. egui is 2D and needs none of these.
+    options.multisampling = 0;
+    options.depth_buffer = 0;
+    options.stencil_buffer = 0;
     options
 }
 
@@ -154,6 +169,16 @@ pub fn configure_mesa_llvmpipe_env() {
     }
     if std::env::var_os("LIBGL_ALWAYS_SOFTWARE").is_none() {
         std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
+    }
+    // llvmpipe exposes OpenGL 4.5 / GLSL 450; pinning the override keeps
+    // Mesa from advertising a lower compatibility profile on RDP, which
+    // egui_glow's shaders would reject. Only set when unset so a user or
+    // launcher override still wins.
+    if std::env::var_os("MESA_GL_VERSION_OVERRIDE").is_none() {
+        std::env::set_var("MESA_GL_VERSION_OVERRIDE", "4.5");
+    }
+    if std::env::var_os("MESA_GLSL_VERSION_OVERRIDE").is_none() {
+        std::env::set_var("MESA_GLSL_VERSION_OVERRIDE", "450");
     }
 }
 
@@ -463,6 +488,22 @@ mod tests {
         assert!(looks_like_software_renderer("GDI Generic"));
         assert!(!looks_like_software_renderer("NVIDIA GeForce RTX 4060"));
         assert!(!looks_like_software_renderer("AMD Radeon RX 7800 XT"));
+    }
+
+    #[test]
+    fn glow_software_options_do_not_filter_out_mesa_configs() {
+        // Regression: HardwareAcceleration::Off maps to WGL
+        // NO_ACCELERATION_ARB, which Mesa llvmpipe (FULL_ACCELERATION_ARB)
+        // never matches -> eframe panic "failed to find matching
+        // configuration for creating glutin config" on Server 2019 RDP.
+        let options = glow_software_native_options();
+        assert!(matches!(
+            options.hardware_acceleration,
+            eframe::HardwareAcceleration::Preferred
+        ));
+        assert_eq!(options.multisampling, 0);
+        assert_eq!(options.depth_buffer, 0);
+        assert_eq!(options.stencil_buffer, 0);
     }
 
     #[test]
