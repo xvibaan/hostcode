@@ -7,9 +7,48 @@ mod runtime;
 mod state;
 mod ui;
 
+use std::io::Write;
 use std::path::PathBuf;
 
 use tracing_subscriber::EnvFilter;
+
+/// Append a startup line to a log file next to the user's data dir so a
+/// GUI launch failure is diagnosable after the window/console is gone.
+/// Best-effort only; never blocks startup.
+fn log_startup(message: &str) {
+    let Some(dirs) = directories::ProjectDirs::from("com", "hostcode", "HostCode") else {
+        return;
+    };
+    let dir = dirs.data_local_dir();
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("hostcode-gui.log"))
+    {
+        let _ = writeln!(file, "{message}");
+    }
+}
+
+/// Renderer order: wgpu first (best on real GPUs), glow/OpenGL fallback
+/// for RDP, VMs and no-GPU machines where wgpu adapter creation fails.
+/// HOSTCODE_RENDERER=glow|wgpu forces a single renderer.
+fn renderer_attempts() -> Vec<(&'static str, eframe::Renderer)> {
+    match std::env::var("HOSTCODE_RENDERER")
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "glow" | "opengl" => vec![("glow", eframe::Renderer::Glow)],
+        "wgpu" => vec![("wgpu", eframe::Renderer::Wgpu)],
+        _ => vec![
+            ("wgpu", eframe::Renderer::Wgpu),
+            ("glow", eframe::Renderer::Glow),
+        ],
+    }
+}
 
 fn main() -> eframe::Result {
     tracing_subscriber::fmt()
@@ -25,20 +64,38 @@ fn main() -> eframe::Result {
         .enable_all()
         .build()
         .expect("failed to initialize Tokio runtime");
-
     let handle = tokio_rt.handle().clone();
-    let native_options = platform::native_options();
 
-    let result = eframe::run_native(
-        "HostCode",
-        native_options,
-        Box::new(move |cc| {
-            ui::theme::apply(&cc.egui_ctx);
-            Ok(Box::new(app::HostCodeApp::new(cc, handle, startup_files)))
-        }),
-    );
+    let mut last_error = None;
+    for (name, renderer) in renderer_attempts() {
+        let handle = handle.clone();
+        let startup_files = startup_files.clone();
+        let result = eframe::run_native(
+            "HostCode",
+            platform::native_options(renderer),
+            Box::new(move |cc| {
+                ui::theme::apply(&cc.egui_ctx);
+                Ok(Box::new(app::HostCodeApp::new(cc, handle, startup_files)))
+            }),
+        );
+        match result {
+            Ok(()) => {
+                drop(tokio_rt);
+                return Ok(());
+            }
+            Err(err) => {
+                // e.g. wgpu on Windows Server RDP: black window, "Error:",
+                // then exit. Log it and try the next renderer instead.
+                log_startup(&format!("renderer {name} failed to start: {err}"));
+                eprintln!("HostCode: renderer {name} failed ({err}); trying fallback");
+                last_error = Some(err);
+            }
+        }
+    }
 
-    // Keep the Tokio runtime alive for the full lifetime of the window.
     drop(tokio_rt);
-    result
+    match last_error {
+        Some(err) => Err(err),
+        None => Ok(()),
+    }
 }

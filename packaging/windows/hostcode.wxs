@@ -31,6 +31,8 @@
         <File Id="LicenseFile" Source="$(var.StageDir)\LICENSE" KeyPath="yes" />
         <File Id="NoticeFile" Source="$(var.StageDir)\NOTICE.md" />
         <File Id="ReadmeFile" Source="$(var.StageDir)\README.md" />
+        <File Id="SetupToolsFile" Source="$(var.StageDir)\setup-tools.ps1" />
+        <File Id="BundlePlanFile" Source="$(var.StageDir)\BUNDLE-PLAN.md" />
       </Component>
     </ComponentGroup>
 

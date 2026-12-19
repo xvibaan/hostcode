@@ -1,7 +1,7 @@
 use eframe::NativeOptions;
 use egui::ViewportBuilder;
 
-pub fn native_options() -> NativeOptions {
+pub fn native_options(renderer: eframe::Renderer) -> NativeOptions {
     let viewport = ViewportBuilder::default()
         .with_title("HostCode")
         .with_inner_size([1360.0, 840.0])
@@ -18,6 +18,10 @@ pub fn native_options() -> NativeOptions {
 
     NativeOptions {
         viewport,
+        renderer,
+        // Never require a GPU: RDP/VM sessions often expose only a
+        // software adapter, and Required would fail window creation.
+        hardware_acceleration: eframe::HardwareAcceleration::Preferred,
         ..Default::default()
     }
 }
