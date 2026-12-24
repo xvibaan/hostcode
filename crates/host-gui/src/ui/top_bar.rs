@@ -24,7 +24,16 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                 }),
         )
         .show(ui, |ui| {
+            // Responsive tiers: at narrow (e.g. RDP) widths the left
+            // segmented switcher and the right-hand controls used to
+            // overlap (Browser / Ctrl+K / Terminal). Hide or shorten
+            // lower-priority labels instead of letting them collide.
+            let bar_width = ui.available_width();
+            let compact = bar_width < 1180.0;
+            let narrow = bar_width < 980.0;
+            let very_narrow = bar_width < 820.0;
             ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = if narrow { 4.0 } else { 6.0 };
                 // Sidebar collapse button (Antigravity top-left anchor)
                 if ui
                     .selectable_label(state.layout.sidebar_open, "◧")
@@ -36,6 +45,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                 }
 
                 // Compact desktop menu bar
+                if !narrow {
                 ui.menu_button("File", |ui| {
                     if ui.button("New Conversation").clicked() {
                         state.create_new_session();
@@ -59,6 +69,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                         ui.close();
                     }
                 });
+                }
                 ui.menu_button("View", |ui| {
                     if ui.button(format!("Command Palette ({}+K)", cmd_key)).clicked() {
                         state.command_palette_open = true;
@@ -98,32 +109,47 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                         }
                     }
                 });
+                if !compact {
                 ui.menu_button("Help", |ui| {
                     ui.label(format!("HostCode · {}", platform::os_label()));
                     ui.label("Native Rust GUI · Antigravity-style workspace.");
                 });
+                }
 
                 ui.add_space(4.0);
                 ui.label(
-                    RichText::new("◈ HostCode")
+                    RichText::new(if very_narrow { "◈" } else { "◈ HostCode" })
                         .strong()
                         .size(14.5)
                         .color(theme::TEXT_PRIMARY),
                 );
-                ui.label(RichText::new("/").color(theme::BORDER_STRONG));
-                if ui
-                    .button(RichText::new(&state.workspace_name).color(theme::TEXT_SECONDARY))
-                    .on_hover_text("Switch workspace folder")
-                    .clicked()
-                {
-                    state.open_folder_dialog();
+                if !compact {
+                    ui.label(RichText::new("/").color(theme::BORDER_STRONG));
+                    let ws_label: String = if state.workspace_name.chars().count() > 18 {
+                        format!(
+                            "{}…",
+                            state.workspace_name.chars().take(17).collect::<String>()
+                        )
+                    } else {
+                        state.workspace_name.clone()
+                    };
+                    if ui
+                        .button(RichText::new(ws_label).color(theme::TEXT_SECONDARY))
+                        .on_hover_text(format!(
+                            "Switch workspace folder ({})",
+                            state.workspace_name
+                        ))
+                        .clicked()
+                    {
+                        state.open_folder_dialog();
+                    }
                 }
 
                 // Interactive Trust Shield Pill
                 let (trust_text, trust_color) = if state.workspace_trusted {
-                    ("● Trusted", theme::SUCCESS)
+                    (if narrow { "●" } else { "● Trusted" }, theme::SUCCESS)
                 } else {
-                    ("▲ Untrusted", theme::WARNING)
+                    (if narrow { "▲" } else { "▲ Untrusted" }, theme::WARNING)
                 };
                 let trust_resp = Frame::NONE
                     .fill(trust_color.gamma_multiply(0.14))
@@ -174,7 +200,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                             ui.selectable_value(
                                 &mut state.layout.workspace_mode,
                                 WorkspaceMode::EditorOnly,
-                                "Editor",
+                                if very_narrow { "Edit" } else { "Editor" },
                             )
                             .on_hover_text(format!("Code Editor ({}+2)", cmd_key));
                             ui.selectable_value(
@@ -186,13 +212,15 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                             ui.selectable_value(
                                 &mut state.layout.workspace_mode,
                                 WorkspaceMode::Research,
-                                "Browser",
+                                if narrow { "Web" } else { "Browser" },
                             )
                             .on_hover_text(format!("Read-Only Web Browser ({}+6)", cmd_key));
 
                             let dl_active = state.active_downloads_count();
                             let dl_label = if dl_active > 0 {
                                 format!("Models ({})", dl_active)
+                            } else if very_narrow {
+                                "Model".into()
                             } else {
                                 "Models".into()
                             };
@@ -211,7 +239,9 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
 
                 // Right-aligned Antigravity Controls
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
+                    ui.spacing_mut().item_spacing.x = if narrow { 4.0 } else { 6.0 };
+                    if !compact
+                        && ui
                         .selectable_label(state.layout.desktop_drawer_open, "Desktop")
                         .on_hover_text(format!(
                             "Reserved Desktop Control slot (OFF by default · {}+Shift+D)",
@@ -223,7 +253,8 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                         state.mark_layout_dirty();
                     }
 
-                    if ui
+                    if !narrow
+                        && ui
                         .selectable_label(state.layout.overview_open, "Overview")
                         .on_hover_text(format!("Toggle Overview side panel ({}+Shift+O)", cmd_key))
                         .clicked()
@@ -243,7 +274,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
 
                     // Command Palette Pill Button
                     let palette_btn = egui::Button::new(
-                        RichText::new(format!("⌘ {}+K", cmd_key))
+                        RichText::new(if narrow {
+                            format!("{}+K", cmd_key)
+                        } else {
+                            format!("⌘ {}+K", cmd_key)
+                        })
                             .small()
                             .color(theme::TEXT_SECONDARY),
                     )
