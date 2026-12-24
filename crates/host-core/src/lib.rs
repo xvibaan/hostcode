@@ -26,6 +26,7 @@ pub mod workbench;
 pub mod diff;
 pub mod picker;
 pub mod plugins;
+pub mod mission;
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
