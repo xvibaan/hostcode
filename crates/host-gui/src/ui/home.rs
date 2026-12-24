@@ -10,7 +10,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
         ui.add_space(36.0);
         ui.label(
             RichText::new("HostCode")
-                .size(34.0)
+                .size(40.0)
                 .strong()
                 .color(theme::TEXT_PRIMARY),
         );
@@ -41,10 +41,10 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
             ui.set_max_width(720.0);
             for (i, (title, sub)) in cards.iter().enumerate() {
                 let resp = Frame::NONE
-                    .fill(theme::BG_SURFACE)
+                    .fill(theme::BG_ELEVATED)
                     .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                    .corner_radius(CornerRadius::same(12))
-                    .inner_margin(Margin::same(16))
+                    .corner_radius(CornerRadius::same(16))
+                    .inner_margin(Margin::same(18))
                     .show(ui, |ui| {
                         ui.set_min_size(Vec2::new(200.0, 74.0));
                         ui.vertical(|ui| {
