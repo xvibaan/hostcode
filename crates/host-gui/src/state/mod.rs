@@ -121,6 +121,127 @@ impl LayoutSettings {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CustomApiProfile {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub model: String,
+    pub secret_env: String,
+}
+
+impl CustomApiProfile {
+    pub fn validate(&self) -> Result<(), String> {
+        let valid_id = self
+            .id
+            .strip_prefix("custom-")
+            .is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()));
+        if !valid_id {
+            return Err("Custom API profile ID is invalid".into());
+        }
+        if self.name.trim().is_empty() || self.name.chars().count() > 64 {
+            return Err("Provider name must be between 1 and 64 characters".into());
+        }
+        if self.model.trim().is_empty() || self.model.chars().count() > 128 {
+            return Err("Model name must be between 1 and 128 characters".into());
+        }
+        if self.secret_env.is_empty()
+            || !self
+                .secret_env
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        {
+            return Err("API key environment variable must use A-Z, 0-9, or underscores".into());
+        }
+        host_agent::transport::custom_api_host(&self.base_url).map_err(|_| {
+            "Custom API URL must be an HTTPS hostname without credentials".to_string()
+        })?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct CustomApiSettings {
+    profiles: Vec<CustomApiProfile>,
+}
+
+impl CustomApiSettings {
+    fn config_path() -> Option<PathBuf> {
+        ProjectDirs::from("com", "hostcode", "HostCode")
+            .map(|dirs| dirs.config_dir().join("custom-apis.json"))
+    }
+
+    fn load() -> Vec<CustomApiProfile> {
+        let Some(path) = Self::config_path() else {
+            return Vec::new();
+        };
+        let raw = match std::fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(_) => return Vec::new(),
+        };
+        if raw.len() > 256 * 1024 {
+            warn!(
+                "custom API profile settings exceed the size limit: {:?}",
+                path
+            );
+            return Vec::new();
+        }
+        match serde_json::from_str::<Self>(&raw) {
+            Ok(settings) => {
+                let mut ids = std::collections::HashSet::new();
+                settings
+                    .profiles
+                    .into_iter()
+                    .filter(|profile| profile.validate().is_ok() && ids.insert(profile.id.clone()))
+                    .take(20)
+                    .collect()
+            }
+            Err(err) => {
+                warn!("failed to parse custom API profiles at {:?}: {}", path, err);
+                Vec::new()
+            }
+        }
+    }
+
+    fn save(profiles: &[CustomApiProfile]) -> Result<(), String> {
+        let path = Self::config_path().ok_or("Cannot locate an app config directory")?;
+        let parent = path
+            .parent()
+            .ok_or("Custom API settings have no parent directory")?;
+        std::fs::create_dir_all(parent)
+            .map_err(|err| format!("Cannot create app config directory: {err}"))?;
+        let json = serde_json::to_vec_pretty(&Self {
+            profiles: profiles.to_vec(),
+        })
+        .map_err(|err| format!("Cannot serialize custom API profiles: {err}"))?;
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|err| format!("Cannot create settings file name: {err}"))?
+            .as_nanos();
+        let temp = path.with_extension(format!("{}.{}.tmp", std::process::id(), nonce));
+        let mut options = std::fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options
+            .open(&temp)
+            .map_err(|err| format!("Cannot create custom API settings: {err}"))?;
+        use std::io::Write;
+        if let Err(err) = file.write_all(&json).and_then(|_| file.sync_all()) {
+            let _ = std::fs::remove_file(&temp);
+            return Err(format!("Cannot write custom API settings: {err}"));
+        }
+        drop(file);
+        std::fs::rename(&temp, &path).map_err(|err| {
+            let _ = std::fs::remove_file(&temp);
+            format!("Cannot replace custom API settings: {err}")
+        })
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct EditorTab {
     pub id: usize,
@@ -454,6 +575,11 @@ pub struct AppState {
     pub agent_mode: AgentRunMode,
     pub agent_provider_id: String,
     pub agent_model: String,
+    pub custom_api_profiles: Vec<CustomApiProfile>,
+    pub custom_api_name: String,
+    pub custom_api_base_url: String,
+    pub custom_api_model: String,
+    pub custom_api_secret_env: String,
     pub agent_allow_write: bool,
     pub agent_allow_run: bool,
     pub agent_approve_side_effects: bool,
@@ -559,6 +685,11 @@ impl AppState {
             agent_mode: AgentRunMode::MissionPlan,
             agent_provider_id: default_provider_id,
             agent_model: default_model,
+            custom_api_profiles: CustomApiSettings::load(),
+            custom_api_name: String::new(),
+            custom_api_base_url: String::new(),
+            custom_api_model: String::new(),
+            custom_api_secret_env: String::new(),
             agent_allow_write: false,
             agent_allow_run: false,
             agent_approve_side_effects: false,
@@ -679,6 +810,69 @@ impl AppState {
 
     pub fn active_session_mut(&mut self) -> Option<&mut AgentSession> {
         self.sessions.get_mut(self.active_session_index)
+    }
+
+    pub fn add_custom_api_profile(&mut self) -> Result<(), String> {
+        if self.custom_api_profiles.len() >= 20 {
+            return Err("You can save up to 20 custom API profiles".into());
+        }
+        let id = format!(
+            "custom-{}",
+            self.custom_api_profiles
+                .iter()
+                .filter_map(|profile| profile.id.strip_prefix("custom-"))
+                .filter_map(|number| number.parse::<usize>().ok())
+                .max()
+                .unwrap_or(0)
+                + 1
+        );
+        let profile = CustomApiProfile {
+            id,
+            name: self.custom_api_name.trim().to_string(),
+            base_url: self
+                .custom_api_base_url
+                .trim()
+                .trim_end_matches('/')
+                .to_string(),
+            model: self.custom_api_model.trim().to_string(),
+            secret_env: self.custom_api_secret_env.trim().to_string(),
+        };
+        profile.validate()?;
+        self.custom_api_profiles.push(profile.clone());
+        if let Err(err) = CustomApiSettings::save(&self.custom_api_profiles) {
+            self.custom_api_profiles.pop();
+            return Err(err);
+        }
+        self.agent_provider_id = profile.id;
+        self.agent_model = profile.model;
+        self.custom_api_name.clear();
+        self.custom_api_base_url.clear();
+        self.custom_api_model.clear();
+        self.agents_notice = Some(
+            "Custom API profile saved. Set its key environment variable before connecting.".into(),
+        );
+        Ok(())
+    }
+
+    pub fn remove_custom_api_profile(&mut self, id: &str) -> Result<(), String> {
+        let Some(index) = self
+            .custom_api_profiles
+            .iter()
+            .position(|profile| profile.id == id)
+        else {
+            return Err("Custom API profile was not found".into());
+        };
+        let removed = self.custom_api_profiles.remove(index);
+        if let Err(err) = CustomApiSettings::save(&self.custom_api_profiles) {
+            self.custom_api_profiles.insert(index, removed);
+            return Err(err);
+        }
+        if self.agent_provider_id == id {
+            self.agent_provider_id = "ollama".into();
+            self.agent_model = "qwen2.5-coder:3b".into();
+        }
+        self.agents_notice = Some("Custom API profile removed".into());
+        Ok(())
     }
 
     pub fn create_new_session(&mut self) {
@@ -963,6 +1157,28 @@ impl AppState {
 mod tests {
     use super::*;
     use crate::desktop_control;
+
+    #[test]
+    fn custom_api_profile_requires_https_and_valid_environment_name() {
+        let profile = CustomApiProfile {
+            id: "custom-1".into(),
+            name: "Example API".into(),
+            base_url: "https://api.example.com/v1".into(),
+            model: "example-coder".into(),
+            secret_env: "EXAMPLE_API_KEY".into(),
+        };
+        assert!(profile.validate().is_ok());
+
+        let mut invalid = profile.clone();
+        invalid.base_url = "http://api.example.com/v1".into();
+        assert!(invalid.validate().is_err());
+        invalid = profile.clone();
+        invalid.secret_env = "MY-KEY".into();
+        assert!(invalid.validate().is_err());
+        invalid = profile;
+        invalid.base_url = "https://user:pass@api.example.com/v1".into();
+        assert!(invalid.validate().is_err());
+    }
 
     #[test]
     fn editor_tab_open_edit_dirty_save_and_close_guard() {

@@ -13,7 +13,7 @@ use host_agent::chat::{chat, ChatConfig, ChatMessage as AgentChatMessage};
 use host_agent::research::{open_page, search, BrowserPage, ResearchResult};
 use host_agent::sandbox::{Capabilities, Sandbox};
 use host_agent::tooloop::{run_loop, Executor, LiveTurn};
-use host_agent::transport::CurlTransport;
+use host_agent::transport::{custom_api_host, CurlTransport};
 use host_ai_api::doctor::Health;
 use host_ai_api::runtime::Runtime as MissionRuntime;
 use host_ai_api::{provider, slot, CancelToken, TrustGate};
@@ -54,6 +54,7 @@ pub enum UiCommand {
         prompt: String,
         provider_id: String,
         model: String,
+        custom_api: Option<crate::state::CustomApiProfile>,
         workspace_root: PathBuf,
         trusted: bool,
         allow_write: bool,
@@ -199,8 +200,27 @@ pub fn parse_command_line(input: &str) -> Result<(String, Vec<String>), String> 
     Ok((program, tokens))
 }
 
-fn build_chat_config(provider_id: &str, model: &str) -> Result<ChatConfig, String> {
+fn build_chat_config(
+    provider_id: &str,
+    model: &str,
+    custom_api: Option<&crate::state::CustomApiProfile>,
+) -> Result<ChatConfig, String> {
     let m = model.trim();
+    if let Some(profile) = custom_api.filter(|profile| profile.id == provider_id) {
+        profile.validate()?;
+        return Ok(ChatConfig {
+            kind: host_agent::chat::ProviderKind::OpenAiCompatible,
+            base_url: profile.base_url.trim_end_matches('/').to_string(),
+            model: if m.is_empty() {
+                profile.model.clone()
+            } else {
+                m.into()
+            },
+            secret_env: Some(profile.secret_env.clone()),
+            max_tokens: 2048,
+            timeout: std::time::Duration::from_secs(60),
+        });
+    }
     match provider_id {
         "openai" | "openai-api" => Ok(ChatConfig::openai(if m.is_empty() {
             "gpt-4o-mini"
@@ -254,6 +274,7 @@ fn execute_agent_prompt(
     prompt: &str,
     provider_id: &str,
     model: &str,
+    custom_api: Option<&crate::state::CustomApiProfile>,
     workspace_root: &PathBuf,
     trusted: bool,
     allow_write: bool,
@@ -292,10 +313,18 @@ fn execute_agent_prompt(
             Ok((summary, rt.events, Some(checkpoint)))
         }
         AgentRunMode::Chat => {
-            let cfg = build_chat_config(provider_id, model)?;
+            let cfg = build_chat_config(provider_id, model, custom_api)?;
+            let additional_allowed_hosts = custom_api
+                .filter(|profile| profile.id == provider_id)
+                .map(|profile| custom_api_host(&profile.base_url))
+                .transpose()
+                .map_err(|error| error.to_string())?
+                .into_iter()
+                .collect();
             let transport = CurlTransport {
                 trusted,
                 curl_program: "curl".into(),
+                additional_allowed_hosts,
             };
             let mut messages = vec![AgentChatMessage::system(
                 "You are HostCode Agent, a concise and accurate Rust/software engineering assistant.",
@@ -330,7 +359,14 @@ fn execute_agent_prompt(
                         .into(),
                 );
             }
-            let cfg = build_chat_config(provider_id, model)?;
+            let cfg = build_chat_config(provider_id, model, custom_api)?;
+            let additional_allowed_hosts = custom_api
+                .filter(|profile| profile.id == provider_id)
+                .map(|profile| custom_api_host(&profile.base_url))
+                .transpose()
+                .map_err(|error| error.to_string())?
+                .into_iter()
+                .collect();
             let sandbox = Sandbox::new(
                 workspace_root,
                 trusted,
@@ -348,6 +384,7 @@ fn execute_agent_prompt(
                 transport: CurlTransport {
                     trusted,
                     curl_program: "curl".into(),
+                    additional_allowed_hosts,
                 },
                 cfg: cfg.clone(),
             };
@@ -546,6 +583,7 @@ impl RuntimeBridge {
                         prompt,
                         provider_id,
                         model,
+                        custom_api,
                         workspace_root,
                         trusted,
                         allow_write,
@@ -566,6 +604,7 @@ impl RuntimeBridge {
                                 &prompt,
                                 &provider_id,
                                 &model,
+                                custom_api.as_ref(),
                                 &workspace_root,
                                 trusted,
                                 allow_write,
@@ -742,6 +781,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn custom_api_profile_builds_openai_compatible_chat_config() {
+        let profile = crate::state::CustomApiProfile {
+            id: "custom-1".into(),
+            name: "Example".into(),
+            base_url: "https://api.example.com/v1".into(),
+            model: "custom-coder".into(),
+            secret_env: "EXAMPLE_API_KEY".into(),
+        };
+        let cfg = build_chat_config("custom-1", "", Some(&profile)).unwrap();
+        assert_eq!(
+            cfg.kind,
+            host_agent::chat::ProviderKind::OpenAiCompatible
+        );
+        assert_eq!(cfg.base_url, "https://api.example.com/v1");
+        assert_eq!(cfg.model, "custom-coder");
+        assert_eq!(cfg.secret_env.as_deref(), Some("EXAMPLE_API_KEY"));
+        assert!(build_chat_config("custom-1", "", None).is_err());
+    }
+
+    #[test]
     fn command_line_tokenizer_handles_quotes_and_errors() {
         let (prog, args) = parse_command_line("git commit -m \"hello world\" 'v1'").unwrap();
         assert_eq!(prog, "git");
@@ -785,6 +844,7 @@ mod tests {
             "audit Cargo.toml",
             "ollama-local",
             "qwen2.5-coder:3b",
+            None,
             &cwd,
             false,
             false,
