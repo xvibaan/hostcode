@@ -136,6 +136,82 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
 
             ui.add_space(8.0);
 
+            section_card(ui, "Add your OpenAI-compatible API", |ui| {
+                ui.label(
+                    RichText::new(
+                        "Save provider endpoint and model here. The API key is never stored by HostCode; set it in the named environment variable.",
+                    )
+                    .small()
+                    .color(theme::TEXT_MUTED),
+                );
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut state.custom_api_name)
+                            .desired_width(125.0)
+                            .hint_text("Provider name"),
+                    );
+                    ui.add(
+                        TextEdit::singleline(&mut state.custom_api_base_url)
+                            .desired_width(260.0)
+                            .hint_text("https://api.example.com/v1"),
+                    );
+                    ui.add(
+                        TextEdit::singleline(&mut state.custom_api_model)
+                            .desired_width(145.0)
+                            .hint_text("Model ID"),
+                    );
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut state.custom_api_secret_env)
+                            .desired_width(195.0)
+                            .hint_text("API_KEY_ENV_VAR"),
+                    );
+                    if ui
+                        .button("Save API Profile")
+                        .on_hover_text("OpenAI-compatible /chat/completions endpoint; HTTPS only")
+                        .clicked()
+                    {
+                        if let Err(err) = state.add_custom_api_profile() {
+                            state.agents_notice = Some(err);
+                        }
+                    }
+                    ui.label(
+                        RichText::new("Set the key variable in your OS before launching HostCode")
+                            .small()
+                            .color(theme::TEXT_MUTED),
+                    );
+                });
+                if !state.custom_api_profiles.is_empty() {
+                    ui.add_space(4.0);
+                    let mut remove_id = None;
+                    for profile in &state.custom_api_profiles {
+                        ui.horizontal(|ui| {
+                            ui.label(format!(
+                                "{} · {} · {}",
+                                profile.name, profile.model, profile.secret_env
+                            ));
+                            ui.label(
+                                RichText::new(&profile.base_url)
+                                    .monospace()
+                                    .small()
+                                    .color(theme::TEXT_MUTED),
+                            );
+                            if ui.small_button("Remove").clicked() {
+                                remove_id = Some(profile.id.clone());
+                            }
+                        });
+                    }
+                    if let Some(id) = remove_id {
+                        if let Err(err) = state.remove_custom_api_profile(&id) {
+                            state.agents_notice = Some(err);
+                        }
+                    }
+                }
+            });
+
+            ui.add_space(8.0);
+
             // 2. Bounded Parallel Teams & Mission Manager
             section_card(ui, "Team Manager & Mission Queue (Bounded Parallelism)", |ui| {
                 let (queued, running, done, blocked) = state.control.manager.counts();

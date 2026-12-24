@@ -243,8 +243,14 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
                 );
             });
 
+        let selected_provider = state
+            .custom_api_profiles
+            .iter()
+            .find(|profile| profile.id == state.agent_provider_id)
+            .map(|profile| profile.name.as_str())
+            .unwrap_or(&state.agent_provider_id);
         egui::ComboBox::from_id_salt("agent_provider_select")
-            .selected_text(&state.agent_provider_id)
+            .selected_text(selected_provider)
             .show_ui(ui, |ui| {
                 for spec in host_ai_api::provider::CATALOG {
                     let configured = host_ai_api::provider::is_configured(spec);
@@ -259,6 +265,21 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
                     {
                         state.agent_provider_id = spec.id.to_string();
                         state.agent_model = spec.default_model.to_string();
+                    }
+                }
+                for profile in &state.custom_api_profiles {
+                    let configured = std::env::var_os(&profile.secret_env).is_some();
+                    let label = if configured {
+                        format!("{} (ready)", profile.name)
+                    } else {
+                        format!("{} (no {})", profile.name, profile.secret_env)
+                    };
+                    if ui
+                        .selectable_label(state.agent_provider_id == profile.id, label)
+                        .clicked()
+                    {
+                        state.agent_provider_id = profile.id.clone();
+                        state.agent_model = profile.model.clone();
                     }
                 }
             });
@@ -371,6 +392,11 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
                 prompt,
                 provider_id: state.agent_provider_id.clone(),
                 model: state.agent_model.clone(),
+                custom_api: state
+                    .custom_api_profiles
+                    .iter()
+                    .find(|profile| profile.id == state.agent_provider_id)
+                    .cloned(),
                 workspace_root: state.workspace_root.clone(),
                 trusted: state.workspace_trusted,
                 allow_write: state.agent_allow_write,

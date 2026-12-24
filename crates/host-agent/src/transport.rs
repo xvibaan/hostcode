@@ -115,6 +115,16 @@ pub trait Transport {
 
 /// Parse and validate a URL against the transport rules. Returns the host.
 pub fn validate_url(url: &str) -> Result<String, TransportError> {
+    validate_url_with_additional_hosts(url, &[])
+}
+
+/// Validate a URL using the built-in provider allowlist plus explicitly
+/// configured hostnames. Additional hosts are only supplied by a user's
+/// custom API profile.
+pub fn validate_url_with_additional_hosts(
+    url: &str,
+    additional_hosts: &[String],
+) -> Result<String, TransportError> {
     let (scheme, rest) = url
         .split_once("://")
         .ok_or_else(|| TransportError::BadUrl(url.to_string()))?;
@@ -128,7 +138,9 @@ pub fn validate_url(url: &str) -> Result<String, TransportError> {
         .map(|(h, _port)| h)
         .unwrap_or(authority)
         .to_ascii_lowercase();
-    if !ALLOWED_HOSTS.contains(&host.as_str()) {
+    if !ALLOWED_HOSTS.contains(&host.as_str())
+        && !additional_hosts.iter().any(|allowed| allowed == &host)
+    {
         return Err(TransportError::HostNotAllowed(host));
     }
     match scheme {
@@ -139,8 +151,56 @@ pub fn validate_url(url: &str) -> Result<String, TransportError> {
     }
 }
 
-fn validate_request(req: &HttpRequest) -> Result<(), TransportError> {
-    validate_url(&req.url)?;
+/// Return the hostname for a custom public HTTPS API base URL.
+/// IP literals, credentials, query strings, and fragments are rejected.
+pub fn custom_api_host(url: &str) -> Result<String, TransportError> {
+    let (scheme, rest) = url
+        .split_once("://")
+        .ok_or_else(|| TransportError::BadUrl(url.to_string()))?;
+    if scheme != "https" {
+        return Err(TransportError::BadUrl(url.to_string()));
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let suffix = &rest[authority.len()..];
+    if authority.is_empty()
+        || authority.contains('@')
+        || suffix.chars().any(|c| matches!(c, '?' | '#'))
+    {
+        return Err(TransportError::BadUrl(url.to_string()));
+    }
+    let host = match authority.rsplit_once(':') {
+        Some((host, port)) if !host.contains(']') => {
+            port.parse::<u16>()
+                .ok()
+                .filter(|port| *port != 0)
+                .ok_or_else(|| TransportError::BadUrl(url.to_string()))?;
+            host
+        }
+        _ => authority,
+    };
+    let labels: Vec<_> = host.split('.').collect();
+    if host.is_empty()
+        || host.len() > 253
+        || host.starts_with('[')
+        || host.parse::<std::net::IpAddr>().is_ok()
+        || labels.len() < 2
+        || !labels
+            .last()
+            .is_some_and(|label| label.bytes().any(|byte| byte.is_ascii_alphabetic()))
+        || !host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        || labels.iter().any(|label| {
+            label.is_empty() || label.len() > 63 || label.starts_with('-') || label.ends_with('-')
+        })
+    {
+        return Err(TransportError::BadUrl(url.to_string()));
+    }
+    Ok(host.to_ascii_lowercase())
+}
+
+fn validate_request(req: &HttpRequest, additional_hosts: &[String]) -> Result<(), TransportError> {
+    validate_url_with_additional_hosts(&req.url, additional_hosts)?;
     if req.body.len() > MAX_BODY_BYTES {
         return Err(TransportError::BodyTooLarge);
     }
@@ -231,6 +291,7 @@ fn split_status(stdout: &str) -> (u16, String) {
 pub struct CurlTransport {
     pub trusted: bool,
     pub curl_program: String,
+    pub additional_allowed_hosts: Vec<String>,
 }
 
 impl CurlTransport {
@@ -238,6 +299,7 @@ impl CurlTransport {
         Self {
             trusted,
             curl_program: "curl".to_string(),
+            additional_allowed_hosts: Vec::new(),
         }
     }
 }
@@ -247,7 +309,7 @@ impl Transport for CurlTransport {
         if !self.trusted {
             return Err(TransportError::Untrusted);
         }
-        validate_request(req)?;
+        validate_request(req, &self.additional_allowed_hosts)?;
         let secret = match &req.secret_header {
             Some((_, _, env)) => Some(
                 std::env::var(env)
@@ -377,6 +439,27 @@ mod tests {
     }
 
     #[test]
+    fn custom_api_requires_https_hostname_and_explicit_host_allowlist() {
+        assert_eq!(
+            custom_api_host("https://api.example.com/v1").unwrap(),
+            "api.example.com"
+        );
+        assert!(custom_api_host("http://api.example.com/v1").is_err());
+        assert!(custom_api_host("https://127.0.0.1/v1").is_err());
+        assert!(custom_api_host("https://127.1/v1").is_err());
+        assert!(custom_api_host("https://0x7f000001/v1").is_err());
+        assert!(custom_api_host("https://user:pass@api.example.com/v1").is_err());
+        assert!(custom_api_host("https://api.example.com/?token=x").is_err());
+        let host = vec!["api.example.com".to_string()];
+        assert!(validate_url_with_additional_hosts(
+            "https://api.example.com/v1/chat/completions",
+            &host
+        )
+        .is_ok());
+        assert!(validate_url("https://api.example.com/v1").is_err());
+    }
+
+    #[test]
     fn untrusted_never_spawns() {
         let t = CurlTransport::new(false);
         assert_eq!(
@@ -405,7 +488,7 @@ mod tests {
             "sk-1234567890abcdefghijklmnop".into(),
         ));
         assert!(matches!(
-            validate_request(&r),
+            validate_request(&r, &[]),
             Err(TransportError::BadHeader(_))
         ));
     }
