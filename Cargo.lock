@@ -977,15 +977,15 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
 name = "host-agent"
-version = "0.26.9"
+version = "0.27.0"
 
 [[package]]
 name = "host-ai-api"
-version = "0.26.9"
+version = "0.27.0"
 
 [[package]]
 name = "host-app"
-version = "0.26.9"
+version = "0.27.0"
 dependencies = [
  "host-agent",
  "host-ai-api",
@@ -994,11 +994,11 @@ dependencies = [
 
 [[package]]
 name = "host-core"
-version = "0.26.9"
+version = "0.27.0"
 
 [[package]]
 name = "host-gui"
-version = "0.26.9"
+version = "0.27.0"
 dependencies = [
  "directories",
  "eframe",
