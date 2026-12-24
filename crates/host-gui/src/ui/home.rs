@@ -25,7 +25,24 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                 .small()
                 .color(theme::TEXT_MUTED),
         );
-        ui.add_space(24.0);
+        ui.add_space(18.0);
+
+        // Agent-first mode choice: pick how the workspace opens,
+        // in plain words, before touching any code.
+        ui.horizontal(|ui| {
+            let modes = [
+                ("🤖  Sirf Agent", WorkspaceMode::AgentOnly),
+                ("✨  Editor + Agent", WorkspaceMode::Split),
+                ("📝  Sirf Editor", WorkspaceMode::EditorOnly),
+            ];
+            for (label, mode) in modes {
+                if ui.button(RichText::new(label).size(14.0)).clicked() {
+                    state.layout.workspace_mode = mode;
+                    state.mark_layout_dirty();
+                }
+            }
+        });
+        ui.add_space(18.0);
 
         let cards: [(&str, &str); 6] = [
             ("📁  Folder Kholo", "Apna project folder chuno"),
