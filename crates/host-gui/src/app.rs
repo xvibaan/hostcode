@@ -123,7 +123,7 @@ impl HostCodeApp {
             } => {
                 if let Some(session) = self.state.sessions.iter_mut().find(|s| s.id == session_id) {
                     session.messages.push(ChatMessage {
-                        role: "Agent",
+                        role: "Agent".into(),
                         content,
                         events,
                     });
@@ -132,14 +132,16 @@ impl HostCodeApp {
                     }
                 }
                 self.state.agent_busy = false;
+                self.state.sessions_dirty = true;
             }
             RuntimeEvent::AgentError { session_id, error } => {
                 if let Some(session) = self.state.sessions.iter_mut().find(|s| s.id == session_id) {
                     session.messages.push(ChatMessage {
-                        role: "Error",
+                        role: "Error".into(),
                         content: error.clone(),
                         events: Vec::new(),
                     });
+                    self.state.sessions_dirty = true;
                 }
                 self.state.status_notice = Some(error);
                 self.state.agent_busy = false;
@@ -292,5 +294,6 @@ impl eframe::App for HostCodeApp {
         }
 
         self.state.flush_layout_if_dirty();
+        self.state.flush_agent_sessions_if_dirty();
     }
 }

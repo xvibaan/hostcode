@@ -292,7 +292,7 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
         .show(ui, |ui| {
             if let Some(session) = state.active_session() {
                 for msg in &session.messages {
-                    let role_color = match msg.role {
+                    let role_color = match msg.role.as_str() {
                         "You" => theme::ACCENT_SECONDARY,
                         "Error" => Color32::from_rgb(248, 113, 113),
                         _ => theme::ACCENT_PRIMARY,
@@ -304,7 +304,7 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
                         .rounding(Rounding::same(6.0))
                         .inner_margin(Margin::same(14.0))
                         .show(ui, |ui| {
-                            ui.label(RichText::new(msg.role).strong().small().color(role_color));
+                            ui.label(RichText::new(&msg.role).strong().small().color(role_color));
                             ui.add_space(2.0);
                             ui.label(&msg.content);
                             if !msg.events.is_empty() {
@@ -359,10 +359,11 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
             let session_id = state.active_session().map(|s| s.id).unwrap_or(1);
             if let Some(session) = state.active_session_mut() {
                 session.messages.push(ChatMessage {
-                    role: "You",
+                    role: "You".into(),
                     content: prompt.clone(),
                     events: Vec::new(),
                 });
+                state.sessions_dirty = true;
             }
             state.agent_busy = true;
             commands.push(UiCommand::SendAgentPrompt {
