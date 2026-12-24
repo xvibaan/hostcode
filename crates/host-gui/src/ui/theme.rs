@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use egui::{
-    Color32, FontData, FontDefinitions, FontFamily, FontId, Margin, Rounding, Spacing, Stroke,
+    Color32, FontData, FontDefinitions, FontFamily, FontId, Margin, CornerRadius, Spacing, Stroke,
     TextStyle, Vec2, Visuals,
 };
 
@@ -46,7 +46,7 @@ pub fn apply(ctx: &egui::Context) {
     ctx.set_theme(egui::ThemePreference::System);
     let (ar, ag, ab) = platform::accent_rgb();
     let accent = Color32::from_rgb(ar, ag, ab);
-    let radius = Rounding::same(platform::corner_radius());
+    let radius = CornerRadius::same(platform::corner_radius() as u8);
     let mut visuals = Visuals::dark();
     visuals.panel_fill = BG_PANEL;
     visuals.window_fill = BG_SURFACE;
@@ -57,34 +57,34 @@ pub fn apply(ctx: &egui::Context) {
 
     visuals.widgets.noninteractive.bg_fill = BG_PANEL;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
-    visuals.widgets.noninteractive.rounding = radius;
+    visuals.widgets.noninteractive.corner_radius = radius;
 
     visuals.widgets.inactive.bg_fill = BG_SURFACE;
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
-    visuals.widgets.inactive.rounding = radius;
+    visuals.widgets.inactive.corner_radius = radius;
 
     visuals.widgets.hovered.bg_fill = BG_HOVER;
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, accent);
-    visuals.widgets.hovered.rounding = radius;
+    visuals.widgets.hovered.corner_radius = radius;
 
     visuals.widgets.active.bg_fill = Color32::from_rgb(45, 58, 78);
     visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT_SECONDARY);
-    visuals.widgets.active.rounding = radius;
+    visuals.widgets.active.corner_radius = radius;
 
-    visuals.window_rounding = Rounding::same(10.0);
-    visuals.menu_rounding = Rounding::same(8.0);
+    visuals.window_corner_radius = CornerRadius::same(10);
+    visuals.menu_corner_radius = CornerRadius::same(8);
     visuals.popup_shadow = egui::Shadow {
-        offset: Vec2::new(0.0, 6.0),
-        blur: 18.0,
-        spread: 0.0,
+        offset: [0, 6],
+        blur: 18,
+        spread: 0,
         color: Color32::from_black_alpha(110),
     };
     ctx.set_visuals(visuals);
-    ctx.style_mut(|style| {
+    ctx.all_styles_mut(|style| {
         style.spacing = Spacing {
             item_spacing: Vec2::new(8.0, 6.0),
             button_padding: Vec2::new(10.0, 5.0),
-            menu_margin: Margin::same(8.0),
+            menu_margin: Margin::same(8),
             indent: 16.0,
             interact_size: Vec2::new(42.0, 24.0),
             ..style.spacing

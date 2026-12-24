@@ -1,20 +1,20 @@
-use egui::{Align, Frame, Layout, Margin, RichText, Rounding, Stroke};
+use egui::{Align, Frame, Layout, Margin, RichText, CornerRadius, Stroke};
 
 use crate::state::AppState;
 use crate::ui::theme;
 
-pub fn render(ctx: &egui::Context, state: &mut AppState) {
-    egui::SidePanel::right("hostcode_desktop_control_drawer")
+pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
+    egui::Panel::right("hostcode_desktop_control_drawer")
         .resizable(true)
-        .default_width(280.0)
-        .width_range(240.0..=380.0)
+        .default_size(280.0)
+        .size_range(240.0..=380.0)
         .frame(
-            Frame::none()
+            Frame::NONE
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                .inner_margin(Margin::same(12.0)),
+                .inner_margin(Margin::same(12)),
         )
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Desktop Control").strong().size(14.0));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -27,11 +27,11 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
             });
             ui.separator();
 
-            Frame::none()
+            Frame::NONE
                 .fill(theme::BG_SURFACE)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                .rounding(Rounding::same(8.0))
-                .inner_margin(Margin::same(10.0))
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(Margin::same(10))
                 .show(ui, |ui| {
                     ui.label(
                         RichText::new(format!("Status: {}", state.desktop_control.status_label))

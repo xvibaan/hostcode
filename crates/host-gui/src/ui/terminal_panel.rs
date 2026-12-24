@@ -3,24 +3,24 @@
 //! Runs commands asynchronously on the Tokio runtime with no shell interpolation,
 //! output capped at `MAX_OUTPUT_BYTES`, and automatic secret redaction.
 
-use egui::{Color32, Frame, Key, Margin, RichText, Rounding, ScrollArea, Stroke, TextEdit};
+use egui::{Color32, Frame, Key, Margin, RichText, CornerRadius, ScrollArea, Stroke, TextEdit};
 
 use crate::runtime::UiCommand;
 use crate::state::AppState;
 use crate::ui::theme;
 
-pub fn render(ctx: &egui::Context, state: &mut AppState, commands: &mut Vec<UiCommand>) {
-    egui::TopBottomPanel::bottom("hostcode_terminal_panel")
+pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiCommand>) {
+    egui::Panel::bottom("hostcode_terminal_panel")
         .resizable(true)
-        .default_height(200.0)
-        .height_range(110.0..=420.0)
+        .default_size(200.0)
+        .size_range(110.0..=420.0)
         .frame(
-            Frame::none()
+            Frame::NONE
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                .inner_margin(Margin::same(8.0)),
+                .inner_margin(Margin::same(8)),
         )
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Terminal").strong());
                 ui.label(
@@ -65,11 +65,11 @@ pub fn render(ctx: &egui::Context, state: &mut AppState, commands: &mut Vec<UiCo
 
             if !state.workspace_trusted {
                 ui.add_space(4.0);
-                Frame::none()
+                Frame::NONE
                     .fill(theme::BG_SURFACE)
                     .stroke(Stroke::new(1.0_f32, Color32::from_rgb(250, 204, 21)))
-                    .rounding(Rounding::same(6.0))
-                    .inner_margin(Margin::symmetric(8.0, 4.0))
+                    .corner_radius(CornerRadius::same(6))
+                    .inner_margin(Margin::symmetric(8, 4))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.label(

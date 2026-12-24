@@ -43,9 +43,6 @@ pub fn native_options(renderer: eframe::Renderer) -> NativeOptions {
     NativeOptions {
         viewport,
         renderer,
-        // Never require a GPU: RDP/VM sessions often expose only a
-        // software adapter, and Required would fail window creation.
-        hardware_acceleration: eframe::HardwareAcceleration::Preferred,
         ..Default::default()
     }
 }
@@ -61,14 +58,9 @@ pub fn gpu_native_options() -> NativeOptions {
     use eframe::wgpu;
 
     let mut wgpu_options = WgpuConfiguration::default();
-    if let WgpuSetup::CreateNew {
-        ref mut supported_backends,
-        ref mut power_preference,
-        ..
-    } = wgpu_options.wgpu_setup
-    {
-        *supported_backends = wgpu::Backends::PRIMARY;
-        *power_preference = wgpu::PowerPreference::HighPerformance;
+    if let WgpuSetup::CreateNew(create_new) = &mut wgpu_options.wgpu_setup {
+        create_new.instance_descriptor.backends = wgpu::Backends::PRIMARY;
+        create_new.power_preference = wgpu::PowerPreference::HighPerformance;
     }
 
     let mut options = native_options(eframe::Renderer::Wgpu);
@@ -78,8 +70,8 @@ pub fn gpu_native_options() -> NativeOptions {
 
 /// OpenGL (`glow`) options configured for software rendering (e.g. Mesa `llvmpipe`).
 ///
-/// `hardware_acceleration` must stay `Preferred`, never `Off`: eframe maps
-/// `Off` to glutin `prefer_hardware_accelerated(Some(false))`, which on WGL
+/// `glow_options.hardware_acceleration` must stay `Preferred`, never `Off`:
+/// eframe maps `Off` to glutin `prefer_hardware_accelerated(Some(false))`, which on WGL
 /// becomes `ACCELERATION_ARB = NO_ACCELERATION_ARB`. Mesa llvmpipe's WGL ICD
 /// reports `FULL_ACCELERATION_ARB` for its pixel formats (it is a full ICD,
 /// just CPU-backed), so the `Off` filter matches zero configs and eframe
@@ -89,7 +81,8 @@ pub fn gpu_native_options() -> NativeOptions {
 /// [`configure_mesa_llvmpipe_env`]) is what actually pins rendering to CPU.
 pub fn glow_software_native_options() -> NativeOptions {
     let mut options = native_options(eframe::Renderer::Glow);
-    options.hardware_acceleration = eframe::HardwareAcceleration::Preferred;
+    options.glow_options.hardware_acceleration =
+        eframe::egui_glow::HardwareAcceleration::Preferred;
     // Minimal framebuffer: no MSAA/depth/stencil demands that a software
     // WGL config might not offer. egui is 2D and needs none of these.
     options.multisampling = 0;
@@ -110,15 +103,16 @@ pub async fn probe_hardware_wgpu_adapter() -> Option<eframe::wgpu::AdapterInfo> 
 
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::PRIMARY,
-        ..Default::default()
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
     });
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: None,
             force_fallback_adapter: false,
+            apply_limit_buckets: false,
         })
-        .await?;
+        .await.ok()?;
 
     let info = adapter.get_info();
     if matches!(info.device_type, wgpu::DeviceType::Cpu)
@@ -431,19 +425,19 @@ pub fn system_font_paths() -> &'static [&'static str] {
 pub async fn cpu_native_options() -> Option<NativeOptions> {
     use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup};
     use eframe::wgpu;
-    use std::sync::Arc;
 
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::PRIMARY,
-        ..Default::default()
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
     });
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
             compatible_surface: None,
             force_fallback_adapter: true,
+            apply_limit_buckets: false,
         })
-        .await?;
+        .await.ok()?;
     let info = adapter.get_info();
     eprintln!(
         "HostCode: wgpu CPU fallback adapter: {} ({:?}, {:?})",
@@ -459,21 +453,21 @@ pub async fn cpu_native_options() -> Option<NativeOptions> {
                     ..wgpu::Limits::downlevel_defaults()
                 },
                 memory_hints: wgpu::MemoryHints::default(),
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                trace: wgpu::Trace::Off,
             },
-            None,
         )
         .await
         .ok()?;
 
     let mut options = native_options(eframe::Renderer::Wgpu);
-    options.hardware_acceleration = eframe::HardwareAcceleration::Off;
     options.wgpu_options = WgpuConfiguration {
-        wgpu_setup: WgpuSetup::Existing {
-            instance: Arc::new(instance),
-            adapter: Arc::new(adapter),
-            device: Arc::new(device),
-            queue: Arc::new(queue),
-        },
+        wgpu_setup: WgpuSetup::Existing(eframe::egui_wgpu::WgpuSetupExisting {
+            instance,
+            adapter,
+            device,
+            queue,
+        }),
         ..Default::default()
     };
     Some(options)
@@ -500,8 +494,8 @@ mod tests {
         // configuration for creating glutin config" on Server 2019 RDP.
         let options = glow_software_native_options();
         assert!(matches!(
-            options.hardware_acceleration,
-            eframe::HardwareAcceleration::Preferred
+            options.glow_options.hardware_acceleration,
+            eframe::egui_glow::HardwareAcceleration::Preferred
         ));
         assert_eq!(options.multisampling, 0);
         assert_eq!(options.depth_buffer, 0);

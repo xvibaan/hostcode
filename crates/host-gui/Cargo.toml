@@ -24,8 +24,8 @@ host-agent = { path = "../host-agent" }
 directories = "6.0"
 # Both renderers: wgpu first, glow (OpenGL) fallback for RDP/VM/no-GPU
 # machines where wgpu adapter creation fails (Windows Server RDP crash).
-eframe = { version = "0.30", default-features = false, features = ["default_fonts", "wgpu", "glow"] }
-egui = "0.30"
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "wgpu", "glow"] }
+egui = "0.38"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.42", features = ["rt-multi-thread", "sync", "time"] }
@@ -34,4 +34,4 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Required on Linux when eframe default-features are disabled.
-eframe = { version = "0.30", default-features = false, features = ["wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["wayland", "x11"] }

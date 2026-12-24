@@ -6,7 +6,7 @@
 //! - Direct HTTPS file/model/release downloads via `curl` with progress, cancel, and SHA-256 verification
 //! - Disk-backed downloaded files list with Open-in-Editor and Delete actions
 
-use egui::{Color32, Frame, Margin, ProgressBar, RichText, Rounding, ScrollArea, Stroke, TextEdit};
+use egui::{Color32, Frame, Margin, ProgressBar, RichText, CornerRadius, ScrollArea, Stroke, TextEdit};
 
 use crate::downloads::{
     format_bytes, sanitize_filename, validate_download_url, CatalogKind, DownloadSpec,
@@ -121,11 +121,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
             card(ui, "Catalog (Click to Download)", |ui| {
                 let items = state.catalog.clone();
                 for item in items {
-                    Frame::none()
+                    Frame::NONE
                         .fill(theme::BG_PANEL)
                         .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                        .rounding(Rounding::same(6.0))
-                        .inner_margin(Margin::same(8.0))
+                        .corner_radius(CornerRadius::same(6))
+                        .inner_margin(Margin::same(8))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
                                 ui.vertical(|ui| {
@@ -278,11 +278,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
                 } else {
                     let mut cancel_ids = Vec::new();
                     for task in state.download_tasks.iter().rev() {
-                        Frame::none()
+                        Frame::NONE
                             .fill(theme::BG_PANEL)
                             .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                            .rounding(Rounding::same(6.0))
-                            .inner_margin(Margin::same(8.0))
+                            .corner_radius(CornerRadius::same(6))
+                            .inner_margin(Margin::same(8))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.label(RichText::new(&task.label).strong());
@@ -436,11 +436,11 @@ fn queue_download(
 }
 
 fn card(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
-    Frame::none()
+    Frame::NONE
         .fill(theme::BG_SURFACE)
         .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-        .rounding(Rounding::same(8.0))
-        .inner_margin(Margin::same(10.0))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::same(10))
         .show(ui, |ui| {
             ui.label(RichText::new(title).strong());
             ui.add_space(4.0);

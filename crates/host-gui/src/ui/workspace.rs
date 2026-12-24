@@ -1,4 +1,4 @@
-use egui::{Color32, Frame, Key, Margin, RichText, Rounding, ScrollArea, Stroke, TextEdit};
+use egui::{Color32, Frame, Key, Margin, RichText, CornerRadius, ScrollArea, Stroke, TextEdit};
 
 use crate::editor_io::resolve_user_path;
 use crate::platform;
@@ -6,51 +6,51 @@ use crate::runtime::{AgentRunMode, UiCommand};
 use crate::state::{AppState, ChatMessage, FileDialogKind, WorkspaceMode};
 use crate::ui::{agents_panel, downloads_panel, research_panel, theme};
 
-pub fn render(ctx: &egui::Context, state: &mut AppState, commands: &mut Vec<UiCommand>) {
+pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiCommand>) {
     egui::CentralPanel::default()
         .frame(
-            Frame::none()
+            Frame::NONE
                 .fill(theme::BG_CANVAS)
-                .inner_margin(Margin::same(14.0)),
+                .inner_margin(Margin::same(14)),
         )
-        .show(ctx, |ui| match state.layout.workspace_mode {
+        .show(ui, |ui| match state.layout.workspace_mode {
             WorkspaceMode::EditorOnly => render_editor_pane(ui, state),
             WorkspaceMode::AgentOnly => render_agent_pane(ui, state, commands),
             WorkspaceMode::Agents => agents_panel::render(ui, state, commands),
             WorkspaceMode::Downloads => downloads_panel::render(ui, state, commands),
             WorkspaceMode::Research => research_panel::render(ui, state, commands),
             WorkspaceMode::Split => {
-                egui::SidePanel::right("hostcode_agent_split")
+                egui::Panel::right("hostcode_agent_split")
                     .resizable(true)
-                    .default_width(410.0)
-                    .width_range(300.0..=680.0)
+                    .default_size(410.0)
+                    .size_range(300.0..=680.0)
                     .frame(
-                        Frame::none()
+                        Frame::NONE
                             .fill(theme::BG_PANEL)
                             .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                            .rounding(Rounding::same(8.0))
-                            .inner_margin(Margin::same(14.0)),
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(Margin::same(14)),
                     )
-                    .show_inside(ui, |ui| {
+                    .show(ui, |ui| {
                         render_agent_pane(ui, state, commands);
                     });
 
                 egui::CentralPanel::default()
                     .frame(
-                        Frame::none()
+                        Frame::NONE
                             .fill(theme::BG_PANEL)
                             .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                            .rounding(Rounding::same(8.0))
-                            .inner_margin(Margin::same(14.0)),
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(Margin::same(14)),
                     )
-                    .show_inside(ui, |ui| {
+                    .show(ui, |ui| {
                         render_editor_pane(ui, state);
                     });
             }
         });
 
-    render_file_dialog(ctx, state);
-    render_close_confirm_dialog(ctx, state);
+    render_file_dialog(ui, state);
+    render_close_confirm_dialog(ui, state);
 }
 
 fn render_editor_pane(ui: &mut egui::Ui, state: &mut AppState) {
@@ -298,11 +298,11 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
                         _ => theme::ACCENT_PRIMARY,
                     };
 
-                    Frame::none()
+                    Frame::NONE
                         .fill(theme::BG_SURFACE)
                         .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                        .rounding(Rounding::same(6.0))
-                        .inner_margin(Margin::same(14.0))
+                        .corner_radius(CornerRadius::same(6))
+                        .inner_margin(Margin::same(14))
                         .show(ui, |ui| {
                             ui.label(RichText::new(&msg.role).strong().small().color(role_color));
                             ui.add_space(2.0);
@@ -384,7 +384,7 @@ fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec
     });
 }
 
-fn render_file_dialog(ctx: &egui::Context, state: &mut AppState) {
+fn render_file_dialog(ui: &mut egui::Ui, state: &mut AppState) {
     let Some(mut dialog) = state.file_dialog.take() else {
         return;
     };
@@ -401,9 +401,8 @@ fn render_file_dialog(ctx: &egui::Context, state: &mut AppState) {
     egui::Window::new(title)
         .collapsible(false)
         .resizable(true)
-        .default_width(540.0)
-        .default_height(380.0)
-        .show(ctx, |ui| {
+        .default_size([540.0, 380.0])
+        .show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui.small_button("Up").clicked() {
                     if let Some(parent) = dialog.current_dir.parent() {
@@ -555,7 +554,7 @@ fn render_file_dialog(ctx: &egui::Context, state: &mut AppState) {
     }
 }
 
-fn render_close_confirm_dialog(ctx: &egui::Context, state: &mut AppState) {
+fn render_close_confirm_dialog(ui: &mut egui::Ui, state: &mut AppState) {
     let Some(idx) = state.pending_close_tab else {
         return;
     };
@@ -568,7 +567,7 @@ fn render_close_confirm_dialog(ctx: &egui::Context, state: &mut AppState) {
     egui::Window::new("Unsaved Changes")
         .collapsible(false)
         .resizable(false)
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             ui.label(format!(
                 "'{}' has unsaved edits. Save before closing?",
                 tab_title

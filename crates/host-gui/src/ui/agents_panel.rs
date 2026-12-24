@@ -5,7 +5,7 @@
 //! - Doctor preflight diagnostics (`Doctor`, `Health`)
 //! - Secret-safe session memory (`Memory`)
 
-use egui::{Color32, Frame, Margin, RichText, Rounding, ScrollArea, Stroke, TextEdit};
+use egui::{Color32, Frame, Margin, RichText, CornerRadius, ScrollArea, Stroke, TextEdit};
 use host_ai_api::board::TaskState;
 use host_ai_api::dashboard::summarize;
 use host_ai_api::doctor::Health;
@@ -469,11 +469,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
 }
 
 fn section_card(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
-    Frame::none()
+    Frame::NONE
         .fill(theme::BG_SURFACE)
         .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-        .rounding(Rounding::same(8.0))
-        .inner_margin(Margin::same(10.0))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::same(10))
         .show(ui, |ui| {
             ui.label(RichText::new(title).strong());
             ui.add_space(4.0);
