@@ -167,6 +167,7 @@ fn render_sessions_tab(ui: &mut egui::Ui, state: &mut AppState) {
         let label = format!("{} ({})", session.title, session.messages.len());
         if ui.selectable_label(is_active, label).clicked() {
             state.active_session_index = idx;
+            state.sessions_dirty = true;
         }
     }
 }

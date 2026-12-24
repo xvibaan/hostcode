@@ -1,6 +1,7 @@
 pub mod agents_panel;
 pub mod desktop_drawer;
 pub mod downloads_panel;
+pub mod research_panel;
 pub mod sidebar;
 pub mod status_bar;
 pub mod terminal_panel;

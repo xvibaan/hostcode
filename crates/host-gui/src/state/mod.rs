@@ -5,6 +5,7 @@
 //! control/manager/board/doctor/memory state, download tasks, and the reserved
 //! (disabled) desktop-control snapshot.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
@@ -25,6 +26,7 @@ use crate::editor_io::{
     write_text_file_atomic, DirEntryItem,
 };
 use crate::runtime::AgentRunMode;
+use host_agent::research::{BrowserPage, ResearchResult};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SidebarTab {
@@ -42,6 +44,7 @@ pub enum WorkspaceMode {
     AgentOnly,
     Agents,
     Downloads,
+    Research,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -190,19 +193,201 @@ impl FileDialogState {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatMessage {
-    pub role: &'static str,
+    pub role: String,
     pub content: String,
     pub events: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentSession {
     pub id: usize,
     pub title: String,
     pub messages: Vec<ChatMessage>,
     pub last_checkpoint: Option<String>,
+}
+
+fn initial_agent_session() -> AgentSession {
+    AgentSession {
+        id: 1,
+        title: "Main Session".into(),
+        messages: vec![ChatMessage {
+            role: "Agent".into(),
+            content: "HostCode GUI is connected to host-core, host-ai-api, and host-agent. Use Mission Plan offline immediately, or grant Workspace Trust for live Chat, Tool Loop, and Terminal commands.".into(),
+            events: Vec::new(),
+        }],
+        last_checkpoint: None,
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct AgentSessionArchive {
+    version: u32,
+    active_session_index: usize,
+    next_session_id: usize,
+    sessions: Vec<AgentSession>,
+}
+
+const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_SESSIONS: usize = 100;
+const MAX_MESSAGES_PER_SESSION: usize = 300;
+const MAX_MESSAGE_CHARS: usize = 24_000;
+const MAX_EVENTS_PER_MESSAGE: usize = 100;
+
+fn archive_path(workspace_root: &Path) -> Option<PathBuf> {
+    let dirs = ProjectDirs::from("com", "hostcode", "HostCode")?;
+    let canonical = workspace_root
+        .canonicalize()
+        .unwrap_or_else(|_| workspace_root.to_path_buf());
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for byte in canonical.to_string_lossy().bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    Some(
+        dirs.data_local_dir()
+            .join("sessions")
+            .join(format!("{hash:016x}.json")),
+    )
+}
+
+fn load_archive(path: &Path) -> Result<Option<AgentSessionArchive>, String> {
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(err) => return Err(format!("Cannot inspect session archive: {err}")),
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err("Session archive must be a regular file".into());
+    }
+    if metadata.len() > MAX_ARCHIVE_BYTES {
+        return Err("Session archive exceeds the 8 MiB safety limit".into());
+    }
+    let raw = std::fs::read_to_string(path)
+        .map_err(|err| format!("Cannot read session archive: {err}"))?;
+    let mut archive: AgentSessionArchive =
+        serde_json::from_str(&raw).map_err(|err| format!("Cannot parse session archive: {err}"))?;
+    if archive.version != 1 {
+        return Err(format!(
+            "Unsupported session archive version {}",
+            archive.version
+        ));
+    }
+    archive.sessions.truncate(MAX_SESSIONS);
+    for session in &mut archive.sessions {
+        session.title = session.title.chars().take(256).collect();
+        session.messages.truncate(MAX_MESSAGES_PER_SESSION);
+        for message in &mut session.messages {
+            message.role = message.role.chars().take(32).collect();
+            message.content = message.content.chars().take(MAX_MESSAGE_CHARS).collect();
+            message.events.truncate(MAX_EVENTS_PER_MESSAGE);
+            for event in &mut message.events {
+                *event = event.chars().take(1024).collect();
+            }
+        }
+        if let Some(checkpoint) = &mut session.last_checkpoint {
+            *checkpoint = checkpoint.chars().take(16_384).collect();
+        }
+    }
+    if archive.sessions.is_empty() {
+        return Err("Session archive contains no sessions".into());
+    }
+    archive.active_session_index = archive
+        .active_session_index
+        .min(archive.sessions.len().saturating_sub(1));
+    archive.next_session_id = archive.next_session_id.max(
+        archive
+            .sessions
+            .iter()
+            .map(|session| session.id)
+            .max()
+            .unwrap_or(0)
+            + 1,
+    );
+    Ok(Some(archive))
+}
+
+fn save_archive(path: &Path, archive: &AgentSessionArchive) -> Result<(), String> {
+    let mut safe = archive.clone();
+    safe.version = 1;
+    safe.sessions.truncate(MAX_SESSIONS);
+    for session in &mut safe.sessions {
+        session.title = host_agent::redact(&session.title)
+            .chars()
+            .take(256)
+            .collect();
+        session.messages.truncate(MAX_MESSAGES_PER_SESSION);
+        for message in &mut session.messages {
+            message.role = message.role.chars().take(32).collect();
+            message.content = host_agent::redact(&message.content)
+                .chars()
+                .take(MAX_MESSAGE_CHARS)
+                .collect();
+            message.events.truncate(MAX_EVENTS_PER_MESSAGE);
+            for event in &mut message.events {
+                *event = host_agent::redact(event).chars().take(1024).collect();
+            }
+        }
+        if let Some(checkpoint) = &mut session.last_checkpoint {
+            *checkpoint = host_agent::redact(checkpoint)
+                .chars()
+                .take(16_384)
+                .collect();
+        }
+    }
+    let bytes = loop {
+        let bytes = serde_json::to_vec(&safe)
+            .map_err(|err| format!("Cannot serialize session archive: {err}"))?;
+        if bytes.len() as u64 <= MAX_ARCHIVE_BYTES {
+            break bytes;
+        }
+        let oldest = safe
+            .sessions
+            .iter_mut()
+            .filter(|session| !session.messages.is_empty())
+            .min_by_key(|session| {
+                session
+                    .messages
+                    .first()
+                    .map(|message| message.content.len())
+                    .unwrap_or(0)
+            });
+        if let Some(session) = oldest {
+            session.messages.remove(0);
+        } else {
+            return Err("Session metadata exceeds the 8 MiB safety limit".into());
+        }
+    };
+    let parent = path
+        .parent()
+        .ok_or_else(|| "Session archive has no parent directory".to_string())?;
+    std::fs::create_dir_all(parent)
+        .map_err(|err| format!("Cannot create session archive directory: {err}"))?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|err| format!("Cannot create temporary session archive name: {err}"))?
+        .as_nanos();
+    let temp = path.with_extension(format!("{}.{}.tmp", std::process::id(), nonce));
+    let mut options = std::fs::OpenOptions::new();
+    options.create_new(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options
+        .open(&temp)
+        .map_err(|err| format!("Cannot create temporary session archive: {err}"))?;
+    if let Err(err) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(format!("Cannot write session archive: {err}"));
+    }
+    drop(file);
+    std::fs::rename(&temp, path).map_err(|err| {
+        let _ = std::fs::remove_file(&temp);
+        format!("Cannot replace session archive: {err}")
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -263,6 +448,7 @@ pub struct AppState {
     pub sessions: Vec<AgentSession>,
     pub active_session_index: usize,
     pub next_session_id: usize,
+    pub sessions_dirty: bool,
     pub agent_input: String,
     pub agent_busy: bool,
     pub agent_mode: AgentRunMode,
@@ -271,6 +457,14 @@ pub struct AppState {
     pub agent_allow_write: bool,
     pub agent_allow_run: bool,
     pub agent_approve_side_effects: bool,
+
+    // Read-only public web research and page preview.
+    pub research_query: String,
+    pub research_url: String,
+    pub research_busy: bool,
+    pub research_results: Vec<ResearchResult>,
+    pub research_page: Option<BrowserPage>,
+    pub research_notice: Option<String>,
 
     // Agents hub (backed by host_ai_api)
     pub control: ControlState,
@@ -356,18 +550,10 @@ impl AppState {
             terminal_history: Vec::new(),
             terminal_history_cursor: None,
             terminal_busy: false,
-            sessions: vec![AgentSession {
-                id: 1,
-                title: "Main Session".into(),
-                messages: vec![ChatMessage {
-                    role: "Agent",
-                    content: "HostCode GUI is connected to host-core, host-ai-api, and host-agent. Use Mission Plan offline immediately, or grant Workspace Trust for live Chat, Tool Loop, and Terminal commands.".into(),
-                    events: Vec::new(),
-                }],
-                last_checkpoint: None,
-            }],
+            sessions: vec![initial_agent_session()],
             active_session_index: 0,
             next_session_id: 2,
+            sessions_dirty: false,
             agent_input: String::new(),
             agent_busy: false,
             agent_mode: AgentRunMode::MissionPlan,
@@ -376,6 +562,12 @@ impl AppState {
             agent_allow_write: false,
             agent_allow_run: false,
             agent_approve_side_effects: false,
+            research_query: String::new(),
+            research_url: String::new(),
+            research_busy: false,
+            research_results: Vec::new(),
+            research_page: None,
+            research_notice: None,
             control,
             memory: Memory::new(),
             doctor_running: false,
@@ -408,6 +600,8 @@ impl AppState {
             renderer_label: crate::platform::os_label().to_string(),
             desktop_control,
         };
+
+        state.restore_agent_sessions();
 
         state.refresh_explorer();
 
@@ -450,11 +644,18 @@ impl AppState {
             return Err(format!("'{}' is not a directory", dir.display()));
         }
         let canonical = dir.canonicalize().unwrap_or(dir);
+        if canonical != self.workspace_root {
+            self.flush_agent_sessions_if_dirty();
+            if self.sessions_dirty {
+                return Err("Could not save agent sessions; workspace was not changed".into());
+            }
+        }
         self.workspace_name = title_from_path(&canonical);
         self.layout.last_workspace_root = Some(canonical.to_string_lossy().to_string());
         self.workspace_root = canonical;
         // Fail-closed: changing workspace resets trust until explicitly granted again.
         self.workspace_trusted = false;
+        self.restore_agent_sessions();
         self.mark_layout_dirty();
         self.refresh_explorer();
         self.status_notice = Some(format!(
@@ -487,13 +688,42 @@ impl AppState {
             id,
             title: format!("Session {}", id),
             messages: vec![ChatMessage {
-                role: "Agent",
+                role: "Agent".into(),
                 content: "New agent session ready.".into(),
                 events: Vec::new(),
             }],
             last_checkpoint: None,
         });
         self.active_session_index = self.sessions.len().saturating_sub(1);
+        self.sessions_dirty = true;
+    }
+
+    fn restore_agent_sessions(&mut self) {
+        self.sessions = vec![initial_agent_session()];
+        self.active_session_index = 0;
+        self.next_session_id = 2;
+        self.sessions_dirty = false;
+        let Some(path) = archive_path(&self.workspace_root) else {
+            self.status_notice =
+                Some("Cannot locate a data directory for saved agent sessions".into());
+            return;
+        };
+        match load_archive(&path) {
+            Ok(Some(archive)) => {
+                self.sessions = archive.sessions;
+                self.active_session_index = archive.active_session_index;
+                self.next_session_id = archive.next_session_id;
+            }
+            Ok(None) => {
+                self.sessions = vec![initial_agent_session()];
+                self.active_session_index = 0;
+                self.next_session_id = 2;
+            }
+            Err(err) => {
+                warn!("{err}");
+                self.status_notice = Some(err);
+            }
+        }
     }
 
     pub fn open_new_tab(&mut self) {
@@ -703,6 +933,30 @@ impl AppState {
             self.layout_dirty = false;
         }
     }
+
+    pub fn flush_agent_sessions_if_dirty(&mut self) {
+        if !self.sessions_dirty {
+            return;
+        }
+        let Some(path) = archive_path(&self.workspace_root) else {
+            self.status_notice =
+                Some("Cannot locate a data directory for saved agent sessions".into());
+            return;
+        };
+        let archive = AgentSessionArchive {
+            version: 1,
+            active_session_index: self.active_session_index,
+            next_session_id: self.next_session_id,
+            sessions: self.sessions.clone(),
+        };
+        match save_archive(&path, &archive) {
+            Ok(()) => self.sessions_dirty = false,
+            Err(err) => {
+                warn!("{err}");
+                self.status_notice = Some(err);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -724,7 +978,10 @@ mod tests {
         let provider = desktop_control::default_provider();
         let mut state = AppState::new(provider.snapshot(), vec![file_path.clone()]);
         assert!(!state.workspace_trusted, "workspace must start untrusted");
-        assert!(!state.layout.desktop_drawer_open, "desktop drawer must start closed");
+        assert!(
+            !state.layout.desktop_drawer_open,
+            "desktop drawer must start closed"
+        );
 
         let idx = state.open_file_from_disk(&file_path).unwrap();
         state.active_tab_index = idx;
@@ -759,5 +1016,48 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_archive_roundtrips_with_redaction_and_private_permissions() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("hostcode-session-archive-{nonce}"));
+        let path = dir.join("sessions.json");
+        let archive = AgentSessionArchive {
+            version: 1,
+            active_session_index: 0,
+            next_session_id: 2,
+            sessions: vec![AgentSession {
+                id: 1,
+                title: "Test session".into(),
+                messages: vec![ChatMessage {
+                    role: "You".into(),
+                    content: "token sk-1234567890abcdefghij should not persist".into(),
+                    events: vec!["safe event".into()],
+                }],
+                last_checkpoint: None,
+            }],
+        };
+
+        save_archive(&path, &archive).unwrap();
+        let loaded = load_archive(&path).unwrap().unwrap();
+        assert_eq!(loaded.sessions[0].messages[0].role, "You");
+        assert!(!loaded.sessions[0].messages[0].content.contains("sk-1234"));
+        assert!(loaded.sessions[0].messages[0]
+            .content
+            .contains("[redacted]"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+        }
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

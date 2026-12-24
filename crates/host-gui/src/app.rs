@@ -55,6 +55,7 @@ impl HostCodeApp {
         let mode_agent = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num3);
         let mode_agents_hub = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num4);
         let mode_downloads = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num5);
+        let mode_research = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num6);
 
         ctx.input_mut(|i| {
             if i.consume_shortcut(&toggle_sidebar) {
@@ -105,6 +106,10 @@ impl HostCodeApp {
                 self.state.layout.workspace_mode = WorkspaceMode::Downloads;
                 self.state.mark_layout_dirty();
             }
+            if i.consume_shortcut(&mode_research) {
+                self.state.layout.workspace_mode = WorkspaceMode::Research;
+                self.state.mark_layout_dirty();
+            }
         });
     }
 
@@ -118,7 +123,7 @@ impl HostCodeApp {
             } => {
                 if let Some(session) = self.state.sessions.iter_mut().find(|s| s.id == session_id) {
                     session.messages.push(ChatMessage {
-                        role: "Agent",
+                        role: "Agent".into(),
                         content,
                         events,
                     });
@@ -127,14 +132,16 @@ impl HostCodeApp {
                     }
                 }
                 self.state.agent_busy = false;
+                self.state.sessions_dirty = true;
             }
             RuntimeEvent::AgentError { session_id, error } => {
                 if let Some(session) = self.state.sessions.iter_mut().find(|s| s.id == session_id) {
                     session.messages.push(ChatMessage {
-                        role: "Error",
+                        role: "Error".into(),
                         content: error.clone(),
                         events: Vec::new(),
                     });
+                    self.state.sessions_dirty = true;
                 }
                 self.state.status_notice = Some(error);
                 self.state.agent_busy = false;
@@ -167,8 +174,10 @@ impl HostCodeApp {
                 }
                 self.state.doctor_running = false;
                 let (p, w, f) = self.state.control.doctor.counts();
-                self.state.agents_notice =
-                    Some(format!("Doctor finished: {} pass, {} warn, {} fail", p, w, f));
+                self.state.agents_notice = Some(format!(
+                    "Doctor finished: {} pass, {} warn, {} fail",
+                    p, w, f
+                ));
             }
             RuntimeEvent::OllamaModelsRefreshed {
                 reachable,
@@ -246,6 +255,28 @@ impl HostCodeApp {
                     });
                 }
             }
+            RuntimeEvent::WebSearchFinished { results } => {
+                self.state.research_busy = false;
+                match results {
+                    Ok(results) => {
+                        self.state.research_results = results;
+                        self.state.research_page = None;
+                        self.state.research_notice = None;
+                    }
+                    Err(error) => self.state.research_notice = Some(error),
+                }
+            }
+            RuntimeEvent::WebPageFinished { page } => {
+                self.state.research_busy = false;
+                match page {
+                    Ok(page) => {
+                        self.state.research_url = page.url.clone();
+                        self.state.research_page = Some(page);
+                        self.state.research_notice = None;
+                    }
+                    Err(error) => self.state.research_notice = Some(error),
+                }
+            }
         }
     }
 }
@@ -263,5 +294,6 @@ impl eframe::App for HostCodeApp {
         }
 
         self.state.flush_layout_if_dirty();
+        self.state.flush_agent_sessions_if_dirty();
     }
 }

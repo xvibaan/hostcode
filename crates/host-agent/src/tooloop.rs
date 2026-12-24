@@ -51,9 +51,25 @@ pub const TOOL_DEFS_JSON: &str = concat!(
     "{\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"description\":\"Read a workspace file\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}}},",
     "{\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"description\":\"List a workspace directory\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}}},",
     "{\"type\":\"function\",\"function\":{\"name\":\"search_text\",\"description\":\"Search workspace text\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}}},",
+    "{\"type\":\"function\",\"function\":{\"name\":\"web_search\",\"description\":\"Search the public web and return source links\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}}},",
+    "{\"type\":\"function\",\"function\":{\"name\":\"open_page\",\"description\":\"Read a public HTTPS page as text; scripts and redirects are not run\",\"parameters\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}}},",
     "{\"type\":\"function\",\"function\":{\"name\":\"propose_write\",\"description\":\"Stage a file write for owner approval\",\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"content\":{\"type\":\"string\"}},\"required\":[\"path\",\"content\"]}}},",
     "{\"type\":\"function\",\"function\":{\"name\":\"run_command\",\"description\":\"Run an allowlisted program, held for owner approval\",\"parameters\":{\"type\":\"object\",\"properties\":{\"program\":{\"type\":\"string\"},\"args\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"program\"]}}}",
     "]"
+);
+
+const ANTHROPIC_WEB_TOOLS_JSON: &str = concat!(
+    "[",
+    "{\"name\":\"web_search\",\"description\":\"Search the public web and return source links\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}},",
+    "{\"name\":\"open_page\",\"description\":\"Read a public HTTPS page as text; scripts and redirects are not run\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}}",
+    "]"
+);
+
+const GEMINI_WEB_TOOLS_JSON: &str = concat!(
+    "[{\"functionDeclarations\":[",
+    "{\"name\":\"web_search\",\"description\":\"Search the public web and return source links\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}},",
+    "{\"name\":\"open_page\",\"description\":\"Read a public HTTPS page as text; scripts and redirects are not run\",\"parameters\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"]}}",
+    "]}]"
 );
 
 fn balanced_object(s: &str, start: usize) -> Option<String> {
@@ -118,8 +134,15 @@ pub fn parse_tool_calls(body: &str) -> Vec<ToolCall> {
         if let Some(args_json) = args {
             let id = crate::json_string_field(&body[at.saturating_sub(200)..at], "id")
                 .unwrap_or_else(|| format!("call-{}", calls.len() + 1));
-            if !calls.iter().any(|c: &ToolCall| c.name == name && c.args_json == args_json) {
-                calls.push(ToolCall { id, name, args_json });
+            if !calls
+                .iter()
+                .any(|c: &ToolCall| c.name == name && c.args_json == args_json)
+            {
+                calls.push(ToolCall {
+                    id,
+                    name,
+                    args_json,
+                });
             }
         }
         from = at + 6;
@@ -140,13 +163,25 @@ pub struct ToolOutcome {
 
 impl ToolOutcome {
     fn ok(content: String) -> Self {
-        Self { content, held: false, denied: false }
+        Self {
+            content,
+            held: false,
+            denied: false,
+        }
     }
     fn held(content: String) -> Self {
-        Self { content, held: true, denied: false }
+        Self {
+            content,
+            held: true,
+            denied: false,
+        }
     }
     fn denied(content: String) -> Self {
-        Self { content, held: false, denied: true }
+        Self {
+            content,
+            held: false,
+            denied: true,
+        }
     }
 }
 
@@ -162,7 +197,12 @@ pub struct Executor<'a> {
 
 impl<'a> Executor<'a> {
     pub fn new(sandbox: Sandbox, approver: &'a dyn Fn(&str) -> bool) -> Self {
-        Self { sandbox, approver, executed: HashSet::new(), events: Vec::new() }
+        Self {
+            sandbox,
+            approver,
+            executed: HashSet::new(),
+            events: Vec::new(),
+        }
     }
 
     /// Checkpoint of executed side-effect keys; restore before resume
@@ -170,7 +210,10 @@ impl<'a> Executor<'a> {
     pub fn checkpoint(&self) -> String {
         let mut keys: Vec<&String> = self.executed.iter().collect();
         keys.sort();
-        keys.iter().map(|k| k.as_str()).collect::<Vec<_>>().join(",")
+        keys.iter()
+            .map(|k| k.as_str())
+            .collect::<Vec<_>>()
+            .join(",")
     }
     pub fn restore(&mut self, checkpoint: &str) {
         self.executed = checkpoint
@@ -183,7 +226,8 @@ impl<'a> Executor<'a> {
     pub fn execute(&mut self, call: &ToolCall) -> ToolOutcome {
         let key = call.key();
         if call.is_side_effect() && self.executed.contains(&key) {
-            self.events.push(format!("duplicate suppressed {}", call.name));
+            self.events
+                .push(format!("duplicate suppressed {}", call.name));
             return ToolOutcome::ok(format!(
                 "duplicate {} suppressed (already executed, key {key})",
                 call.name
@@ -234,6 +278,38 @@ impl<'a> Executor<'a> {
                 },
                 None => ToolOutcome::denied("search_text needs query".into()),
             },
+            "web_search" => match call.arg("query") {
+                Some(query) => match crate::research::search(&query, self.sandbox.is_trusted()) {
+                    Ok(results) => ToolOutcome::ok(
+                        results
+                            .into_iter()
+                            .map(|r| {
+                                format!(
+                                    "{}\n{}\n{}",
+                                    crate::redact(&r.title),
+                                    r.url,
+                                    crate::redact(&r.snippet)
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n\n"),
+                    ),
+                    Err(err) => ToolOutcome::denied(err.to_string()),
+                },
+                None => ToolOutcome::denied("web_search needs query".into()),
+            },
+            "open_page" => match call.arg("url") {
+                Some(url) => match crate::research::open_page(&url, self.sandbox.is_trusted()) {
+                    Ok(page) => ToolOutcome::ok(format!(
+                        "Title: {}\nSource: {}\n\n{}",
+                        crate::redact(&page.title),
+                        page.url,
+                        crate::redact(&page.text)
+                    )),
+                    Err(err) => ToolOutcome::denied(err.to_string()),
+                },
+                None => ToolOutcome::denied("open_page needs url".into()),
+            },
             "propose_write" => {
                 let (Some(path), Some(content)) = (call.arg("path"), call.arg("content")) else {
                     return ToolOutcome::denied("propose_write needs path and content".into());
@@ -267,7 +343,10 @@ impl<'a> Executor<'a> {
                     ));
                 }
                 let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-                match self.sandbox.run(&program, &arg_refs, Duration::from_secs(60)) {
+                match self
+                    .sandbox
+                    .run(&program, &arg_refs, Duration::from_secs(60))
+                {
                     Ok(out) => ToolOutcome::ok(format!(
                         "exit={:?}\n{}\n{}",
                         out.exit_code, out.stdout, out.stderr
@@ -283,7 +362,9 @@ impl<'a> Executor<'a> {
 /// Extract a JSON string array field, e.g. `"args":["a","b"]`.
 fn string_array(json: &str, key: &str) -> Vec<String> {
     let needle = format!("\"{key}\"");
-    let Some(at) = json.find(&needle) else { return Vec::new() };
+    let Some(at) = json.find(&needle) else {
+        return Vec::new();
+    };
     let rest = &json[at + needle.len()..];
     let (Some(open), Some(close)) = (rest.find('['), rest.find(']')) else {
         return Vec::new();
@@ -337,18 +418,38 @@ pub struct LiveTurn<T: Transport> {
 impl<T: Transport> TurnSource for LiveTurn<T> {
     fn turn(&mut self, messages: &[ChatMessage]) -> Result<ModelReply, TransportError> {
         let mut req = build_chat_request(&self.cfg, messages);
-        if self.cfg.kind == ProviderKind::OpenAiCompatible && req.body.ends_with('}') {
-            req.body = format!(
-                "{},\"tools\":{},\"tool_choice\":\"auto\"}}",
-                req.body.trim_end_matches('}'),
-                TOOL_DEFS_JSON
-            );
+        if req.body.ends_with('}') {
+            let tools = match self.cfg.kind {
+                ProviderKind::OpenAiCompatible | ProviderKind::OllamaLocal => {
+                    Some((TOOL_DEFS_JSON, "\"tool_choice\":\"auto\""))
+                }
+                ProviderKind::Anthropic => Some((ANTHROPIC_WEB_TOOLS_JSON, "")),
+                ProviderKind::Gemini => Some((GEMINI_WEB_TOOLS_JSON, "")),
+            };
+            if let Some((definitions, extra)) = tools {
+                req.body = format!(
+                    "{},\"tools\":{}{}{}",
+                    req.body.trim_end_matches('}'),
+                    definitions,
+                    if extra.is_empty() { "" } else { "," },
+                    extra
+                );
+                req.body.push('}');
+            }
         }
-        let resp = send_with_retry(&self.transport, &req, RetryPolicy::default(), &std::thread::sleep)?;
+        let resp = send_with_retry(
+            &self.transport,
+            &req,
+            RetryPolicy::default(),
+            &std::thread::sleep,
+        )?;
         let text = crate::json_string_field(&resp.body, "content")
             .or_else(|| crate::json_string_field(&resp.body, "text"))
             .unwrap_or_default();
-        Ok(ModelReply { text, calls: parse_tool_calls(&resp.body) })
+        Ok(ModelReply {
+            text,
+            calls: parse_tool_calls(&resp.body),
+        })
     }
 }
 
@@ -381,6 +482,7 @@ pub fn run_loop<S: TurnSource>(
     let mut messages = vec![
         ChatMessage::system(
             "You are the HostCode agent. Use tools to inspect the workspace. \
+             Use web_search and open_page for public web research and cite their source URLs. \
              Writes and commands need owner approval and may be held.",
         ),
         ChatMessage::user(goal.to_string()),
@@ -388,25 +490,53 @@ pub fn run_loop<S: TurnSource>(
     let mut events = Vec::new();
     for step in 1..=budget.max(1) {
         if cancel.load(Ordering::SeqCst) {
-            return LoopReport { state: LoopState::Cancelled, final_text: String::new(), steps: step - 1, events };
+            return LoopReport {
+                state: LoopState::Cancelled,
+                final_text: String::new(),
+                steps: step - 1,
+                events,
+            };
         }
         let reply = match source.turn(&messages) {
             Ok(r) => r,
             Err(e) => {
                 events.push(format!("provider error: {}", crate::redact(&e.to_string())));
-                return LoopReport { state: LoopState::Failed, final_text: String::new(), steps: step, events };
+                return LoopReport {
+                    state: LoopState::Failed,
+                    final_text: String::new(),
+                    steps: step,
+                    events,
+                };
             }
         };
         if reply.calls.is_empty() {
             events.push(format!("step {step}: final answer"));
-            return LoopReport { state: LoopState::Done, final_text: reply.text, steps: step, events };
+            return LoopReport {
+                state: LoopState::Done,
+                final_text: reply.text,
+                steps: step,
+                events,
+            };
         }
         if !reply.text.is_empty() {
-            messages.push(ChatMessage { role: "assistant".into(), content: reply.text.clone() });
+            messages.push(ChatMessage {
+                role: "assistant".into(),
+                content: reply.text.clone(),
+            });
         }
         for call in &reply.calls {
             let outcome = executor.execute(call);
-            events.push(format!("step {step}: {} {}", call.name, if outcome.held { "held" } else if outcome.denied { "denied" } else { "ok" }));
+            events.push(format!(
+                "step {step}: {} {}",
+                call.name,
+                if outcome.held {
+                    "held"
+                } else if outcome.denied {
+                    "denied"
+                } else {
+                    "ok"
+                }
+            ));
             if outcome.held {
                 return LoopReport {
                     state: LoopState::Held,
@@ -422,7 +552,12 @@ pub fn run_loop<S: TurnSource>(
             )));
         }
     }
-    LoopReport { state: LoopState::BudgetExhausted, final_text: String::new(), steps: budget.max(1), events }
+    LoopReport {
+        state: LoopState::BudgetExhausted,
+        final_text: String::new(),
+        steps: budget.max(1),
+        events,
+    }
 }
 
 #[cfg(test)]
@@ -434,27 +569,39 @@ mod tests {
     use std::path::PathBuf;
 
     fn root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("hostcode-tooloop-{tag}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("hostcode-tooloop-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("note.txt"), "namaste host\n").unwrap();
         dir
     }
     fn caps() -> Capabilities {
-        Capabilities { read: true, write: true, run: true }
+        Capabilities {
+            read: true,
+            write: true,
+            run: true,
+        }
     }
     struct Scripted(Vec<ModelReply>);
     impl TurnSource for Scripted {
         fn turn(&mut self, _m: &[ChatMessage]) -> Result<ModelReply, TransportError> {
             Ok(if self.0.is_empty() {
-                ModelReply { text: "done".into(), calls: vec![] }
+                ModelReply {
+                    text: "done".into(),
+                    calls: vec![],
+                }
             } else {
                 self.0.remove(0)
             })
         }
     }
     fn call(name: &str, args: &str) -> ToolCall {
-        ToolCall { id: "c1".into(), name: name.into(), args_json: args.into() }
+        ToolCall {
+            id: "c1".into(),
+            name: name.into(),
+            args_json: args.into(),
+        }
     }
 
     #[test]
@@ -463,8 +610,14 @@ mod tests {
         let approve = |_: &str| false;
         let mut ex = Executor::new(Sandbox::new(&dir, true, caps()).unwrap(), &approve);
         let mut src = Scripted(vec![
-            ModelReply { text: String::new(), calls: vec![call("read_file", "{\"path\":\"note.txt\"}")] },
-            ModelReply { text: "file says namaste".into(), calls: vec![] },
+            ModelReply {
+                text: String::new(),
+                calls: vec![call("read_file", "{\"path\":\"note.txt\"}")],
+            },
+            ModelReply {
+                text: "file says namaste".into(),
+                calls: vec![],
+            },
         ]);
         let r = run_loop(&mut src, &mut ex, "read note", 5, &AtomicBool::new(false));
         assert_eq!(r.state, LoopState::Done);
@@ -478,11 +631,17 @@ mod tests {
         let mut ex = Executor::new(Sandbox::new(&dir, true, caps()).unwrap(), &approve);
         let mut src = Scripted(vec![ModelReply {
             text: String::new(),
-            calls: vec![call("propose_write", "{\"path\":\"note.txt\",\"content\":\"changed\\n\"}")],
+            calls: vec![call(
+                "propose_write",
+                "{\"path\":\"note.txt\",\"content\":\"changed\\n\"}",
+            )],
         }]);
         let r = run_loop(&mut src, &mut ex, "edit", 5, &AtomicBool::new(false));
         assert_eq!(r.state, LoopState::Held);
-        assert_eq!(std::fs::read_to_string(dir.join("note.txt")).unwrap(), "namaste host\n");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("note.txt")).unwrap(),
+            "namaste host\n"
+        );
     }
 
     #[test]
@@ -490,9 +649,15 @@ mod tests {
         let dir = root("apply");
         let approve = |_: &str| true;
         let mut ex = Executor::new(Sandbox::new(&dir, true, caps()).unwrap(), &approve);
-        let c = call("propose_write", "{\"path\":\"note.txt\",\"content\":\"new\\n\"}");
+        let c = call(
+            "propose_write",
+            "{\"path\":\"note.txt\",\"content\":\"new\\n\"}",
+        );
         assert!(!ex.execute(&c).held);
-        assert_eq!(std::fs::read_to_string(dir.join("note.txt")).unwrap(), "new\n");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("note.txt")).unwrap(),
+            "new\n"
+        );
         // Same call again (resume replay): suppressed, not re-applied.
         let again = ex.execute(&c);
         assert!(again.content.contains("duplicate"));
@@ -511,7 +676,67 @@ mod tests {
         let mut ex = Executor::new(Sandbox::new(&dir, true, caps()).unwrap(), &approve);
         assert!(ex.execute(&call("delete_everything", "{}")).denied);
         assert!(ex.execute(&call("read_file", "{\"path\":\".env\"}")).denied);
-        assert!(ex.execute(&call("read_file", "{\"path\":\"../outside\"}")).denied);
+        assert!(
+            ex.execute(&call("read_file", "{\"path\":\"../outside\"}"))
+                .denied
+        );
+    }
+
+    #[test]
+    fn browser_tools_are_advertised_and_fail_closed_without_trust() {
+        assert!(TOOL_DEFS_JSON.contains("\"name\":\"web_search\""));
+        assert!(TOOL_DEFS_JSON.contains("\"name\":\"open_page\""));
+        let dir = root("web-deny");
+        let approve = |_: &str| true;
+        let mut executor = Executor::new(Sandbox::new(&dir, false, caps()).unwrap(), &approve);
+        let search = executor.execute(&call("web_search", "{\"query\":\"Rust\"}"));
+        assert!(search.denied);
+        assert!(search.content.contains("untrusted"));
+        let open = executor.execute(&call("open_page", "{\"url\":\"https://example.com/\"}"));
+        assert!(open.denied);
+        assert!(open.content.contains("untrusted"));
+    }
+
+    #[test]
+    fn browser_tool_schemas_are_sent_for_all_provider_kinds() {
+        struct Capture(RefCell<String>);
+        impl Transport for Capture {
+            fn send(
+                &self,
+                req: &crate::transport::HttpRequest,
+            ) -> Result<HttpResponse, TransportError> {
+                *self.0.borrow_mut() = req.body.clone();
+                Ok(HttpResponse {
+                    status: 200,
+                    body: r#"{"choices":[{"message":{"content":"ready"}}]}"#.into(),
+                })
+            }
+        }
+
+        for kind in [
+            ProviderKind::OpenAiCompatible,
+            ProviderKind::Anthropic,
+            ProviderKind::Gemini,
+            ProviderKind::OllamaLocal,
+        ] {
+            let capture = Capture(RefCell::new(String::new()));
+            let config = ChatConfig {
+                kind,
+                base_url: "https://example.com/v1".into(),
+                model: "test-model".into(),
+                secret_env: None,
+                max_tokens: 128,
+                timeout: Duration::from_secs(5),
+            };
+            let mut turn = LiveTurn {
+                transport: capture,
+                cfg: config,
+            };
+            turn.turn(&[ChatMessage::user("search this")]).unwrap();
+            let body = turn.transport.0.borrow();
+            assert!(body.contains("\"name\":\"web_search\""), "{kind:?}: {body}");
+            assert!(body.contains("\"name\":\"open_page\""), "{kind:?}: {body}");
+        }
     }
 
     #[test]
@@ -526,7 +751,10 @@ mod tests {
         let out = ex2.execute(&c);
         assert!(!out.denied && out.content.contains("exit=Some(0)"));
         // Non-allowlisted program denied even with approval.
-        let bad = call("run_command", "{\"program\":\"rm\",\"args\":[\"-rf\",\".\"]}");
+        let bad = call(
+            "run_command",
+            "{\"program\":\"rm\",\"args\":[\"-rf\",\".\"]}",
+        );
         assert!(ex2.execute(&bad).denied);
     }
 
@@ -536,9 +764,18 @@ mod tests {
         let approve = |_: &str| false;
         let mut ex = Executor::new(Sandbox::new(&dir, true, caps()).unwrap(), &approve);
         let mut src = Scripted(vec![
-            ModelReply { text: String::new(), calls: vec![call("list_dir", "{}")] },
-            ModelReply { text: String::new(), calls: vec![call("list_dir", "{}")] },
-            ModelReply { text: String::new(), calls: vec![call("list_dir", "{}")] },
+            ModelReply {
+                text: String::new(),
+                calls: vec![call("list_dir", "{}")],
+            },
+            ModelReply {
+                text: String::new(),
+                calls: vec![call("list_dir", "{}")],
+            },
+            ModelReply {
+                text: String::new(),
+                calls: vec![call("list_dir", "{}")],
+            },
         ]);
         let r = run_loop(&mut src, &mut ex, "loop", 2, &AtomicBool::new(false));
         assert_eq!(r.state, LoopState::BudgetExhausted);
@@ -570,11 +807,17 @@ mod tests {
         seen_tools: RefCell<bool>,
     }
     impl Transport for FakeTransport {
-        fn send(&self, req: &crate::transport::HttpRequest) -> Result<HttpResponse, TransportError> {
+        fn send(
+            &self,
+            req: &crate::transport::HttpRequest,
+        ) -> Result<HttpResponse, TransportError> {
             if req.body.contains("\"tools\"") {
                 *self.seen_tools.borrow_mut() = true;
             }
-            Ok(HttpResponse { status: 200, body: self.bodies.borrow_mut().remove(0) })
+            Ok(HttpResponse {
+                status: 200,
+                body: self.bodies.borrow_mut().remove(0),
+            })
         }
     }
 
@@ -590,7 +833,10 @@ mod tests {
             ]),
             seen_tools: RefCell::new(false),
         };
-        let mut live = LiveTurn { transport: fake, cfg: ChatConfig::openai("gpt-test") };
+        let mut live = LiveTurn {
+            transport: fake,
+            cfg: ChatConfig::openai("gpt-test"),
+        };
         let r = run_loop(&mut live, &mut ex, "note padho", 5, &AtomicBool::new(false));
         assert_eq!(r.state, LoopState::Done);
         assert_eq!(r.final_text, "padh liya");
