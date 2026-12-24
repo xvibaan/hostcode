@@ -25,6 +25,7 @@ use crate::editor_io::{
     write_text_file_atomic, DirEntryItem,
 };
 use crate::runtime::AgentRunMode;
+use host_agent::research::{BrowserPage, ResearchResult};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SidebarTab {
@@ -42,6 +43,7 @@ pub enum WorkspaceMode {
     AgentOnly,
     Agents,
     Downloads,
+    Research,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -272,6 +274,14 @@ pub struct AppState {
     pub agent_allow_run: bool,
     pub agent_approve_side_effects: bool,
 
+    // Read-only public web research and page preview.
+    pub research_query: String,
+    pub research_url: String,
+    pub research_busy: bool,
+    pub research_results: Vec<ResearchResult>,
+    pub research_page: Option<BrowserPage>,
+    pub research_notice: Option<String>,
+
     // Agents hub (backed by host_ai_api)
     pub control: ControlState,
     pub memory: Memory,
@@ -376,6 +386,12 @@ impl AppState {
             agent_allow_write: false,
             agent_allow_run: false,
             agent_approve_side_effects: false,
+            research_query: String::new(),
+            research_url: String::new(),
+            research_busy: false,
+            research_results: Vec::new(),
+            research_page: None,
+            research_notice: None,
             control,
             memory: Memory::new(),
             doctor_running: false,
@@ -724,7 +740,10 @@ mod tests {
         let provider = desktop_control::default_provider();
         let mut state = AppState::new(provider.snapshot(), vec![file_path.clone()]);
         assert!(!state.workspace_trusted, "workspace must start untrusted");
-        assert!(!state.layout.desktop_drawer_open, "desktop drawer must start closed");
+        assert!(
+            !state.layout.desktop_drawer_open,
+            "desktop drawer must start closed"
+        );
 
         let idx = state.open_file_from_disk(&file_path).unwrap();
         state.active_tab_index = idx;

@@ -10,6 +10,7 @@
 //! secret in a header value or config file, rejected.
 
 pub mod chat;
+pub mod research;
 pub mod sandbox;
 pub mod tooloop;
 pub mod transport;

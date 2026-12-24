@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use host_agent::chat::{chat, ChatConfig, ChatMessage as AgentChatMessage};
+use host_agent::research::{open_page, search, BrowserPage, ResearchResult};
 use host_agent::sandbox::{Capabilities, Sandbox};
 use host_agent::tooloop::{run_loop, Executor, LiveTurn};
 use host_agent::transport::CurlTransport;
@@ -82,6 +83,14 @@ pub enum UiCommand {
     CancelDownload {
         task_id: usize,
     },
+    SearchWeb {
+        query: String,
+        trusted: bool,
+    },
+    OpenWebPage {
+        url: String,
+        trusted: bool,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -121,6 +130,12 @@ pub enum RuntimeEvent {
     DownloadFinished {
         task_id: usize,
         result: Result<DownloadReceipt, String>,
+    },
+    WebSearchFinished {
+        results: Result<Vec<ResearchResult>, String>,
+    },
+    WebPageFinished {
+        page: Result<BrowserPage, String>,
     },
 }
 
@@ -278,7 +293,10 @@ fn execute_agent_prompt(
         }
         AgentRunMode::Chat => {
             let cfg = build_chat_config(provider_id, model)?;
-            let transport = CurlTransport { trusted, curl_program: "curl".into() };
+            let transport = CurlTransport {
+                trusted,
+                curl_program: "curl".into(),
+            };
             let mut messages = vec![AgentChatMessage::system(
                 "You are HostCode Agent, a concise and accurate Rust/software engineering assistant.",
             )];
@@ -287,10 +305,7 @@ fn execute_agent_prompt(
             if let Some(path) = active_file_path {
                 user_body.push_str(&format!("Active file: {}\n", path));
                 if let Some(content) = active_file_content {
-                    let snippet: String = host_agent::redact(content)
-                        .chars()
-                        .take(3000)
-                        .collect();
+                    let snippet: String = host_agent::redact(content).chars().take(3000).collect();
                     if !snippet.trim().is_empty() {
                         user_body.push_str("```\n");
                         user_body.push_str(&snippet);
@@ -330,7 +345,10 @@ fn execute_agent_prompt(
             let approver = move |_summary: &str| approve_side_effects;
             let mut exec = Executor::new(sandbox, &approver);
             let mut turn = LiveTurn {
-                transport: CurlTransport { trusted, curl_program: "curl".into() },
+                transport: CurlTransport {
+                    trusted,
+                    curl_program: "curl".into(),
+                },
                 cfg: cfg.clone(),
             };
             let goal_with_ctx = if let Some(path) = active_file_path {
@@ -452,7 +470,10 @@ fn execute_doctor(workspace_root: &PathBuf, trusted: bool) -> Vec<(String, Healt
         checks.push((
             "provider-keys".into(),
             Health::Pass,
-            format!("env keys configured: {} (values never shown)", configured.join(", ")),
+            format!(
+                "env keys configured: {} (values never shown)",
+                configured.join(", ")
+            ),
         ));
     }
 
@@ -461,7 +482,11 @@ fn execute_doctor(workspace_root: &PathBuf, trusted: bool) -> Vec<(String, Healt
         Ok(models) if !models.is_empty() => checks.push((
             "ollama-local".into(),
             Health::Pass,
-            format!("reachable with {} model(s): {}", models.len(), models.join(", ")),
+            format!(
+                "reachable with {} model(s): {}",
+                models.len(),
+                models.join(", ")
+            ),
         )),
         Ok(_) => checks.push((
             "ollama-local".into(),
@@ -572,11 +597,8 @@ impl RuntimeBridge {
                         let tx = event_tx.clone();
                         let ctx_clone = ctx.clone();
                         worker_handle.spawn_blocking(move || {
-                            let ev = execute_terminal_command(
-                                &workspace_root,
-                                trusted,
-                                &command_line,
-                            );
+                            let ev =
+                                execute_terminal_command(&workspace_root, trusted, &command_line);
                             let _ = tx.send(ev);
                             ctx_clone.request_repaint();
                         });
@@ -676,6 +698,24 @@ impl RuntimeBridge {
                                 flag.store(true, Ordering::SeqCst);
                             }
                         }
+                    }
+                    UiCommand::SearchWeb { query, trusted } => {
+                        let tx = event_tx.clone();
+                        let ctx_clone = ctx.clone();
+                        worker_handle.spawn_blocking(move || {
+                            let results = search(&query, trusted).map_err(|e| e.to_string());
+                            let _ = tx.send(RuntimeEvent::WebSearchFinished { results });
+                            ctx_clone.request_repaint();
+                        });
+                    }
+                    UiCommand::OpenWebPage { url, trusted } => {
+                        let tx = event_tx.clone();
+                        let ctx_clone = ctx.clone();
+                        worker_handle.spawn_blocking(move || {
+                            let page = open_page(&url, trusted).map_err(|e| e.to_string());
+                            let _ = tx.send(RuntimeEvent::WebPageFinished { page });
+                            ctx_clone.request_repaint();
+                        });
                     }
                 }
             }

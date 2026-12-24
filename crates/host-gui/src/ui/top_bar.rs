@@ -134,6 +134,12 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
                     dl_label,
                 )
                 .on_hover_text(format!("{}+5", cmd_key));
+                ui.selectable_value(
+                    &mut state.layout.workspace_mode,
+                    WorkspaceMode::Research,
+                    "Browser / Research",
+                )
+                .on_hover_text(format!("{}+6", cmd_key));
 
                 if state.layout.workspace_mode != prev_mode {
                     state.mark_layout_dirty();

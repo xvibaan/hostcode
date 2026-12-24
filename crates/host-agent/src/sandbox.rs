@@ -90,12 +90,20 @@ fn is_secret_name(name: &str) -> bool {
 }
 
 impl Sandbox {
-    pub fn new(root: impl AsRef<Path>, trusted: bool, caps: Capabilities) -> Result<Self, SandboxError> {
+    pub fn new(
+        root: impl AsRef<Path>,
+        trusted: bool,
+        caps: Capabilities,
+    ) -> Result<Self, SandboxError> {
         let root = root
             .as_ref()
             .canonicalize()
             .map_err(|e| SandboxError::Io(e.to_string()))?;
-        Ok(Self { root, trusted, caps })
+        Ok(Self {
+            root,
+            trusted,
+            caps,
+        })
     }
 
     fn gate(&self, cap: bool, name: &'static str) -> Result<(), SandboxError> {
@@ -108,15 +116,22 @@ impl Sandbox {
         Ok(())
     }
 
+    pub fn is_trusted(&self) -> bool {
+        self.trusted
+    }
+
     /// Resolve a workspace-relative path, refusing escapes and secrets.
     /// For paths that do not exist yet (staged writes) the parent must
     /// exist and resolve inside the root.
     fn resolve(&self, rel: &str) -> Result<PathBuf, SandboxError> {
         let rel_path = Path::new(rel);
         if rel_path.is_absolute()
-            || rel_path
-                .components()
-                .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+            || rel_path.components().any(|c| {
+                matches!(
+                    c,
+                    Component::ParentDir | Component::RootDir | Component::Prefix(_)
+                )
+            })
         {
             return Err(SandboxError::PathEscapes(rel.to_string()));
         }
@@ -150,8 +165,7 @@ impl Sandbox {
     pub fn read_file(&self, rel: &str) -> Result<String, SandboxError> {
         self.gate(self.caps.read, "read")?;
         let path = self.resolve(rel)?;
-        let meta = std::fs::metadata(&path)
-            .map_err(|_| SandboxError::NotFound(rel.to_string()))?;
+        let meta = std::fs::metadata(&path).map_err(|_| SandboxError::NotFound(rel.to_string()))?;
         if !meta.is_file() {
             return Err(SandboxError::NotFound(rel.to_string()));
         }
@@ -170,8 +184,8 @@ impl Sandbox {
             self.resolve(rel)?
         };
         let mut names = Vec::new();
-        let entries = std::fs::read_dir(&path)
-            .map_err(|_| SandboxError::NotFound(rel.to_string()))?;
+        let entries =
+            std::fs::read_dir(&path).map_err(|_| SandboxError::NotFound(rel.to_string()))?;
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             if name == ".git" || name == "target" {
@@ -197,7 +211,9 @@ impl Sandbox {
         let mut stack = vec![self.root.clone()];
         let mut files_seen = 0usize;
         while let Some(dir) = stack.pop() {
-            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
             for entry in entries.flatten() {
                 let path = entry.path();
                 let name = entry.file_name().to_string_lossy().into_owned();
@@ -221,7 +237,9 @@ impl Sandbox {
                 if entry.metadata().map(|m| m.len()).unwrap_or(u64::MAX) > MAX_READ_BYTES {
                     continue;
                 }
-                let Ok(text) = std::fs::read_to_string(&path) else { continue };
+                let Ok(text) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
                 // Report paths with forward slashes on every OS so search
                 // output (and anything parsing it) is identical on Windows.
                 let rel = path
@@ -231,11 +249,7 @@ impl Sandbox {
                     .replace('\\', "/");
                 for (i, line) in text.lines().enumerate() {
                     if line.contains(needle) {
-                        matches.push(format!(
-                            "{rel}:{}: {}",
-                            i + 1,
-                            crate::redact(line.trim())
-                        ));
+                        matches.push(format!("{rel}:{}: {}", i + 1, crate::redact(line.trim())));
                         if matches.len() >= MAX_SEARCH_MATCHES {
                             return Ok(matches);
                         }
@@ -278,10 +292,11 @@ impl Sandbox {
         if path != staged.path {
             return Err(SandboxError::PathEscapes(staged.rel.clone()));
         }
-        let parent = path.parent().ok_or_else(|| SandboxError::Io("no parent".into()))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| SandboxError::Io("no parent".into()))?;
         let tmp = parent.join(format!(".hostcode-tmp-{}", std::process::id()));
-        std::fs::write(&tmp, &staged.new_content)
-            .map_err(|e| SandboxError::Io(e.to_string()))?;
+        std::fs::write(&tmp, &staged.new_content).map_err(|e| SandboxError::Io(e.to_string()))?;
         std::fs::rename(&tmp, &path).map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
             SandboxError::Io(e.to_string())
@@ -289,7 +304,12 @@ impl Sandbox {
     }
 
     /// Run an allowlisted program, no shell, scrubbed env, capped output.
-    pub fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Result<RunOutput, SandboxError> {
+    pub fn run(
+        &self,
+        program: &str,
+        args: &[&str],
+        timeout: Duration,
+    ) -> Result<RunOutput, SandboxError> {
         self.gate(self.caps.run, "run")?;
         if !ALLOWED_PROGRAMS.contains(&program) {
             return Err(SandboxError::ProgramNotAllowed(program.to_string()));
@@ -311,7 +331,10 @@ impl Sandbox {
             .map_err(|e| SandboxError::Io(e.to_string()))?;
         let deadline = Instant::now() + timeout;
         loop {
-            match child.try_wait().map_err(|e| SandboxError::Io(e.to_string()))? {
+            match child
+                .try_wait()
+                .map_err(|e| SandboxError::Io(e.to_string()))?
+            {
                 Some(status) => {
                     let mut stdout = String::new();
                     let mut stderr = String::new();
@@ -385,8 +408,16 @@ fn line_diff_counts(old: &str, new: &str) -> (usize, usize) {
     for line in new.lines() {
         *counts.entry(line).or_default() -= 1;
     }
-    let removed = counts.values().filter(|v| **v > 0).map(|v| *v as usize).sum();
-    let added = counts.values().filter(|v| **v < 0).map(|v| (-*v) as usize).sum();
+    let removed = counts
+        .values()
+        .filter(|v| **v > 0)
+        .map(|v| *v as usize)
+        .sum();
+    let added = counts
+        .values()
+        .filter(|v| **v < 0)
+        .map(|v| (-*v) as usize)
+        .sum();
     (added, removed)
 }
 
@@ -395,26 +426,35 @@ mod tests {
     use super::*;
 
     fn temp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "hostcode-sandbox-{tag}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("hostcode-sandbox-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
-        std::fs::write(dir.join("src/main.rs"), "fn main() { println!(\"host\"); }\n").unwrap();
+        std::fs::write(
+            dir.join("src/main.rs"),
+            "fn main() { println!(\"host\"); }\n",
+        )
+        .unwrap();
         std::fs::write(dir.join(".env"), "KEY=sk-1234567890abcdefghij\n").unwrap();
         dir
     }
 
     fn all_caps() -> Capabilities {
-        Capabilities { read: true, write: true, run: true }
+        Capabilities {
+            read: true,
+            write: true,
+            run: true,
+        }
     }
 
     #[test]
     fn gates_fail_closed() {
         let root = temp_root("gates");
         let untrusted = Sandbox::new(&root, false, all_caps()).unwrap();
-        assert_eq!(untrusted.read_file("src/main.rs"), Err(SandboxError::Untrusted));
+        assert_eq!(
+            untrusted.read_file("src/main.rs"),
+            Err(SandboxError::Untrusted)
+        );
         let no_caps = Sandbox::new(&root, true, Capabilities::default()).unwrap();
         assert!(matches!(
             no_caps.read_file("src/main.rs"),
@@ -430,9 +470,18 @@ mod tests {
     fn escapes_and_secrets_refused() {
         let root = temp_root("escape");
         let sb = Sandbox::new(&root, true, all_caps()).unwrap();
-        assert!(matches!(sb.read_file("../outside.txt"), Err(SandboxError::PathEscapes(_))));
-        assert!(matches!(sb.read_file("/etc/passwd"), Err(SandboxError::PathEscapes(_))));
-        assert!(matches!(sb.read_file(".env"), Err(SandboxError::SecretFile(_))));
+        assert!(matches!(
+            sb.read_file("../outside.txt"),
+            Err(SandboxError::PathEscapes(_))
+        ));
+        assert!(matches!(
+            sb.read_file("/etc/passwd"),
+            Err(SandboxError::PathEscapes(_))
+        ));
+        assert!(matches!(
+            sb.read_file(".env"),
+            Err(SandboxError::SecretFile(_))
+        ));
         // Symlink escape.
         #[cfg(unix)]
         {
@@ -455,7 +504,10 @@ mod tests {
         assert_eq!((staged.added, staged.removed), (1, 1));
         // Nothing changed before approval.
         assert!(sb.read_file("src/main.rs").unwrap().contains("host"));
-        assert_eq!(sb.apply_write(&staged, false), Err(SandboxError::ApprovalRequired));
+        assert_eq!(
+            sb.apply_write(&staged, false),
+            Err(SandboxError::ApprovalRequired)
+        );
         sb.apply_write(&staged, true).unwrap();
         assert!(sb.read_file("src/main.rs").unwrap().contains("v12"));
     }
@@ -467,7 +519,11 @@ mod tests {
         let hits = sb.search_text("println").unwrap();
         assert_eq!(hits.len(), 1);
         assert!(hits[0].starts_with("src/main.rs:1:"), "hit: {}", hits[0]);
-        assert!(!hits[0].contains('\\'), "path must use forward slashes: {}", hits[0]);
+        assert!(
+            !hits[0].contains('\\'),
+            "path must use forward slashes: {}",
+            hits[0]
+        );
         assert!(sb.search_text("sk-1234").unwrap().is_empty()); // .env never searched
         let names = sb.list_dir("").unwrap();
         assert!(names.contains(&"src/".to_string()));

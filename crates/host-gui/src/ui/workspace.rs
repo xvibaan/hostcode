@@ -4,16 +4,21 @@ use crate::editor_io::resolve_user_path;
 use crate::platform;
 use crate::runtime::{AgentRunMode, UiCommand};
 use crate::state::{AppState, ChatMessage, FileDialogKind, WorkspaceMode};
-use crate::ui::{agents_panel, downloads_panel, theme};
+use crate::ui::{agents_panel, downloads_panel, research_panel, theme};
 
 pub fn render(ctx: &egui::Context, state: &mut AppState, commands: &mut Vec<UiCommand>) {
     egui::CentralPanel::default()
-        .frame(Frame::none().fill(theme::BG_CANVAS).inner_margin(Margin::same(14.0)))
+        .frame(
+            Frame::none()
+                .fill(theme::BG_CANVAS)
+                .inner_margin(Margin::same(14.0)),
+        )
         .show(ctx, |ui| match state.layout.workspace_mode {
             WorkspaceMode::EditorOnly => render_editor_pane(ui, state),
             WorkspaceMode::AgentOnly => render_agent_pane(ui, state, commands),
             WorkspaceMode::Agents => agents_panel::render(ui, state, commands),
             WorkspaceMode::Downloads => downloads_panel::render(ui, state, commands),
+            WorkspaceMode::Research => research_panel::render(ui, state, commands),
             WorkspaceMode::Split => {
                 egui::SidePanel::right("hostcode_agent_split")
                     .resizable(true)
@@ -116,10 +121,7 @@ fn render_editor_pane(ui: &mut egui::Ui, state: &mut AppState) {
             let idx = state.active_tab_index;
             state.open_save_as_dialog(idx);
         }
-        let has_disk_path = state
-            .active_tab()
-            .and_then(|t| t.path.as_ref())
-            .is_some();
+        let has_disk_path = state.active_tab().and_then(|t| t.path.as_ref()).is_some();
         if ui
             .add_enabled(has_disk_path, egui::Button::new("Reload").small())
             .on_hover_text("Reload file from disk")
@@ -137,7 +139,12 @@ fn render_editor_pane(ui: &mut egui::Ui, state: &mut AppState) {
     if let Some(tab) = state.active_tab_mut() {
         let disp_path = tab.display_path(&workspace_root);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(disp_path).monospace().small().color(theme::TEXT_MUTED));
+            ui.label(
+                RichText::new(disp_path)
+                    .monospace()
+                    .small()
+                    .color(theme::TEXT_MUTED),
+            );
             if tab.dirty {
                 ui.label(
                     RichText::new("Modified (Unsaved)")
