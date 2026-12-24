@@ -58,11 +58,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
 
 fn render_files_tab(ui: &mut egui::Ui, state: &mut AppState, cmd_key: &str) {
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new("OPEN BUFFERS")
-                .small()
-                .color(theme::TEXT_MUTED),
-        );
+        ui.label(RichText::new("OPEN BUFFERS").small().color(theme::TEXT_MUTED));
         if ui
             .small_button("+ New")
             .on_hover_text(format!("New tab ({}+N)", cmd_key))
@@ -121,7 +117,11 @@ fn render_files_tab(ui: &mut egui::Ui, state: &mut AppState, cmd_key: &str) {
     let mut open_rel: Option<String> = None;
     for entry in &state.explorer_entries {
         let indent = "  ".repeat(entry.depth);
-        let name = entry.rel_path.rsplit('/').next().unwrap_or(&entry.rel_path);
+        let name = entry
+            .rel_path
+            .rsplit('/')
+            .next()
+            .unwrap_or(&entry.rel_path);
         if entry.is_dir {
             ui.label(
                 RichText::new(format!("{}{}/", indent, name))
@@ -173,11 +173,7 @@ fn render_sessions_tab(ui: &mut egui::Ui, state: &mut AppState) {
 }
 
 fn render_agents_tab(ui: &mut egui::Ui, state: &mut AppState) {
-    ui.label(
-        RichText::new("AGENTS OVERVIEW")
-            .small()
-            .color(theme::TEXT_MUTED),
-    );
+    ui.label(RichText::new("AGENTS OVERVIEW").small().color(theme::TEXT_MUTED));
     ui.add_space(6.0);
     let (q, r, d, b) = state.control.manager.counts();
     ui.label(RichText::new(format!("Teams: {}", state.control.manager.teams().len())).small());
@@ -219,9 +215,12 @@ fn render_downloads_tab(ui: &mut egui::Ui, state: &mut AppState) {
             .color(theme::TEXT_MUTED),
     );
     ui.label(
-        RichText::new(format!("Ollama models: {}", state.ollama_models.len()))
-            .small()
-            .color(theme::TEXT_MUTED),
+        RichText::new(format!(
+            "Ollama models: {}",
+            state.ollama_models.len()
+        ))
+        .small()
+        .color(theme::TEXT_MUTED),
     );
     ui.add_space(6.0);
     if ui.button("Open Downloads Hub").clicked() {
