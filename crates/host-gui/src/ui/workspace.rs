@@ -4,7 +4,7 @@ use crate::editor_io::resolve_user_path;
 use crate::platform;
 use crate::runtime::{AgentRunMode, UiCommand};
 use crate::state::{AppState, ChatMessage, FileDialogKind, WorkspaceMode};
-use crate::ui::{agents_panel, downloads_panel, research_panel, theme};
+use crate::ui::{agents_panel, downloads_panel, home, research_panel, theme};
 
 pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiCommand>) {
     egui::CentralPanel::default()
@@ -14,6 +14,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
                 .inner_margin(Margin::same(14)),
         )
         .show(ui, |ui| match state.layout.workspace_mode {
+            WorkspaceMode::Home => home::render(ui, state),
             WorkspaceMode::EditorOnly => render_editor_pane(ui, state),
             WorkspaceMode::AgentOnly => render_agent_pane(ui, state, commands),
             WorkspaceMode::Agents => agents_panel::render(ui, state, commands),

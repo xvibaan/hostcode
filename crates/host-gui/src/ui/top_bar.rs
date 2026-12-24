@@ -47,8 +47,8 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                     ui.separator();
                     for (label, mode) in [
                         ("Split", WorkspaceMode::Split),
-                        ("Editor", WorkspaceMode::EditorOnly),
-                        ("Agent", WorkspaceMode::AgentOnly),
+                        ("Code", WorkspaceMode::EditorOnly),
+                        ("🤖 Agent", WorkspaceMode::AgentOnly),
                         ("Agents Hub", WorkspaceMode::Agents),
                         ("Downloads", WorkspaceMode::Downloads),
                     ] {
@@ -101,7 +101,8 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                 ui.add_space(10.0);
 
                 let prev_mode = state.layout.workspace_mode;
-                ui.selectable_value(&mut state.layout.workspace_mode, WorkspaceMode::Split, "Split")
+                ui.selectable_value(&mut state.layout.workspace_mode, WorkspaceMode::Home, "🏠 Home");
+                ui.selectable_value(&mut state.layout.workspace_mode, WorkspaceMode::Split, "Editor + Agent")
                     .on_hover_text(format!("{}+1", cmd_key));
                 ui.selectable_value(
                     &mut state.layout.workspace_mode,
@@ -159,7 +160,7 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                     }
 
                     if ui
-                        .selectable_label(state.layout.terminal_open, "Terminal")
+                        .selectable_label(state.layout.terminal_open, "💻 Terminal")
                         .on_hover_text(format!("Toggle terminal panel ({}+J)", cmd_key))
                         .clicked()
                     {

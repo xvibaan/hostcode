@@ -39,6 +39,7 @@ pub enum SidebarTab {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkspaceMode {
+    Home,
     Split,
     EditorOnly,
     AgentOnly,
@@ -69,7 +70,7 @@ impl Default for LayoutSettings {
         Self {
             sidebar_open: true,
             sidebar_tab: SidebarTab::Files,
-            workspace_mode: WorkspaceMode::Split,
+            workspace_mode: WorkspaceMode::Home,
             terminal_open: true,
             desktop_drawer_open: false,
             last_workspace_root: None,
@@ -427,6 +428,7 @@ pub struct AppState {
     pub workspace_trusted: bool,
     pub layout: LayoutSettings,
     pub layout_dirty: bool,
+    pub show_settings: bool,
 
     // Editor & Explorer
     pub tabs: Vec<EditorTab>,
@@ -538,6 +540,7 @@ impl AppState {
             workspace_trusted: false,
             layout,
             layout_dirty: false,
+            show_settings: false,
             tabs: Vec::new(),
             active_tab_index: 0,
             next_tab_id: 1,
