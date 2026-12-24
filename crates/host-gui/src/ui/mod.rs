@@ -12,24 +12,24 @@ pub mod workspace;
 use crate::runtime::UiCommand;
 use crate::state::AppState;
 
-pub fn render_app(ctx: &egui::Context, state: &mut AppState) -> Vec<UiCommand> {
+pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) -> Vec<UiCommand> {
     let mut commands = Vec::new();
 
-    top_bar::render(ctx, state);
-    status_bar::render(ctx, state);
+    top_bar::render(ui, state);
+    status_bar::render(ui, state);
 
     if state.layout.sidebar_open {
-        sidebar::render(ctx, state);
+        sidebar::render(ui, state);
     }
 
     if state.layout.desktop_drawer_open {
-        desktop_drawer::render(ctx, state);
+        desktop_drawer::render(ui, state);
     }
 
     if state.layout.terminal_open {
-        terminal_panel::render(ctx, state, &mut commands);
+        terminal_panel::render(ui, state, &mut commands);
     }
 
-    workspace::render(ctx, state, &mut commands);
+    workspace::render(ui, state, &mut commands);
     commands
 }

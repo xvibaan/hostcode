@@ -1,6 +1,6 @@
 //! Read-only browser/research workspace with linked search citations.
 
-use egui::{Color32, Frame, Key, Margin, RichText, Rounding, ScrollArea, Stroke, TextEdit};
+use egui::{Color32, Frame, Key, Margin, RichText, CornerRadius, ScrollArea, Stroke, TextEdit};
 
 use crate::runtime::UiCommand;
 use crate::state::{AppState, WorkspaceMode};
@@ -101,11 +101,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
                 let title = page.title.clone();
                 let url = page.url.clone();
                 let text = page.text.clone();
-                Frame::none()
+                Frame::NONE
                     .fill(theme::BG_SURFACE)
                     .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                    .rounding(Rounding::same(8.0))
-                    .inner_margin(Margin::same(12.0))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(Margin::same(12))
                     .show(ui, |ui| {
                         ui.heading(&title);
                         ui.hyperlink_to(&url, &url);
@@ -121,11 +121,11 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
             if !state.research_results.is_empty() {
                 ui.heading("Search results");
                 for result in &state.research_results {
-                    Frame::none()
+                    Frame::NONE
                         .fill(theme::BG_SURFACE)
                         .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                        .rounding(Rounding::same(7.0))
-                        .inner_margin(Margin::same(9.0))
+                        .corner_radius(CornerRadius::same(7))
+                        .inner_margin(Margin::same(9))
                         .show(ui, |ui| {
                             if ui.link(&result.title).clicked() {
                                 selected_url = Some(result.url.clone());

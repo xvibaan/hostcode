@@ -282,14 +282,14 @@ impl HostCodeApp {
 }
 
 impl eframe::App for HostCodeApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.handle_shortcuts(ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.handle_shortcuts(ui.ctx());
 
         for event in self.runtime.drain_events() {
             self.apply_runtime_event(event);
         }
 
-        for cmd in ui::render_app(ctx, &mut self.state) {
+        for cmd in ui::render_app(ui, &mut self.state) {
             self.runtime.send(cmd);
         }
 

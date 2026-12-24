@@ -3,16 +3,16 @@ use egui::{Align, Frame, Layout, Margin, RichText, Stroke};
 use crate::state::AppState;
 use crate::ui::theme;
 
-pub fn render(ctx: &egui::Context, state: &mut AppState) {
-    egui::TopBottomPanel::bottom("hostcode_statusbar")
-        .exact_height(30.0)
+pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
+    egui::Panel::bottom("hostcode_statusbar")
+        .exact_size(30.0)
         .frame(
-            Frame::none()
+            Frame::NONE
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                .inner_margin(Margin::symmetric(14.0, 6.0)),
+                .inner_margin(Margin::symmetric(14, 6)),
         )
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 let runtime_text = if state.agent_busy {
                     "Runtime: Agent Busy"

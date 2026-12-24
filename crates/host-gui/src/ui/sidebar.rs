@@ -1,23 +1,23 @@
-use egui::{Frame, Margin, RichText, Rounding, ScrollArea, Stroke};
+use egui::{Frame, Margin, RichText, CornerRadius, ScrollArea, Stroke};
 
 use crate::platform;
 use crate::state::{AppState, SidebarTab, WorkspaceMode};
 use crate::ui::theme;
 
-pub fn render(ctx: &egui::Context, state: &mut AppState) {
+pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
     let cmd_key = platform::cmd_key_label();
 
-    egui::SidePanel::left("hostcode_sidebar")
+    egui::Panel::left("hostcode_sidebar")
         .resizable(true)
-        .default_width(264.0)
-        .width_range(195.0..=380.0)
+        .default_size(264.0)
+        .size_range(195.0..=380.0)
         .frame(
-            Frame::none()
+            Frame::NONE
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                .inner_margin(Margin::same(12.0)),
+                .inner_margin(Margin::same(12)),
         )
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             let prev_tab = state.layout.sidebar_tab;
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut state.layout.sidebar_tab, SidebarTab::Files, "Files");
@@ -237,11 +237,11 @@ fn render_slots_tab(ui: &mut egui::Ui, state: &mut AppState) {
     );
     ui.add_space(6.0);
 
-    Frame::none()
+    Frame::NONE
         .fill(theme::BG_SURFACE)
         .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-        .rounding(Rounding::same(6.0))
-        .inner_margin(Margin::same(8.0))
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(Margin::same(8))
         .show(ui, |ui| {
             ui.label(RichText::new("Desktop Control").strong());
             ui.label(

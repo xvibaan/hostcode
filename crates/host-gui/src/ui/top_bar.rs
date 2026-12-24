@@ -6,43 +6,43 @@ use crate::platform;
 use crate::state::{AppState, WorkspaceMode};
 use crate::ui::theme;
 
-pub fn render(ctx: &egui::Context, state: &mut AppState) {
+pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
     let cmd_key = platform::cmd_key_label();
 
-    egui::TopBottomPanel::top("hostcode_topbar")
-        .exact_height(46.0)
+    egui::Panel::top("hostcode_topbar")
+        .exact_size(46.0)
         .frame(
-            Frame::none()
+            Frame::NONE
                 .fill(theme::BG_PANEL)
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
                 .inner_margin(Margin {
-                    left: platform::top_bar_left_inset(),
-                    right: 14.0,
-                    top: 8.0,
-                    bottom: 8.0,
+                    left: platform::top_bar_left_inset() as i8,
+                    right: 14,
+                    top: 8,
+                    bottom: 8,
                 }),
         )
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 // Native-style menu bar (File / View / Help) like a
                 // Windows/Linux desktop app; on macOS it sits next to
                 // the traffic lights since eframe has no native menu bar.
                 ui.menu_button("File", |ui| {
                     if ui.button("Quit").clicked() {
-                        ctx.send_viewport_cmd(ViewportCommand::Close);
-                        ui.close_menu();
+                        ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+                        ui.close();
                     }
                 });
                 ui.menu_button("View", |ui| {
                     if ui.button("Toggle Sidebar").clicked() {
                         state.layout.sidebar_open = !state.layout.sidebar_open;
                         state.mark_layout_dirty();
-                        ui.close_menu();
+                        ui.close();
                     }
                     if ui.button("Toggle Terminal").clicked() {
                         state.layout.terminal_open = !state.layout.terminal_open;
                         state.mark_layout_dirty();
-                        ui.close_menu();
+                        ui.close();
                     }
                     ui.separator();
                     for (label, mode) in [
@@ -55,7 +55,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
                         if ui.button(label).clicked() {
                             state.layout.workspace_mode = mode;
                             state.mark_layout_dirty();
-                            ui.close_menu();
+                            ui.close();
                         }
                     }
                 });
@@ -181,7 +181,7 @@ pub fn render(ctx: &egui::Context, state: &mut AppState) {
                         if drag_space.x > 8.0 {
                             let resp = ui.allocate_response(drag_space, Sense::drag());
                             if resp.drag_started_by(PointerButton::Primary) {
-                                ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+                                ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
                             }
                         }
                     }
