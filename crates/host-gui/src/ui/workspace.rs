@@ -1,20 +1,22 @@
-use egui::{Color32, Frame, Key, Margin, RichText, CornerRadius, ScrollArea, Stroke, TextEdit};
+use egui::{
+    Align, Color32, CornerRadius, Frame, Key, Layout, Margin, RichText, ScrollArea, Stroke,
+    TextEdit,
+};
 
 use crate::editor_io::resolve_user_path;
 use crate::platform;
 use crate::runtime::{AgentRunMode, UiCommand};
 use crate::state::{AppState, ChatMessage, FileDialogKind, WorkspaceMode};
-use crate::ui::{agents_panel, downloads_panel, home, research_panel, theme};
+use crate::ui::{agents_panel, downloads_panel, research_panel, theme};
 
 pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiCommand>) {
     egui::CentralPanel::default()
         .frame(
             Frame::NONE
                 .fill(theme::BG_CANVAS)
-                .inner_margin(Margin::same(14)),
+                .inner_margin(Margin::same(12)),
         )
         .show(ui, |ui| match state.layout.workspace_mode {
-            WorkspaceMode::Home => home::render(ui, state),
             WorkspaceMode::EditorOnly => render_editor_pane(ui, state),
             WorkspaceMode::AgentOnly => render_agent_pane(ui, state, commands),
             WorkspaceMode::Agents => agents_panel::render(ui, state, commands),
@@ -23,13 +25,13 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
             WorkspaceMode::Split => {
                 egui::Panel::right("hostcode_agent_split")
                     .resizable(true)
-                    .default_size(410.0)
-                    .size_range(300.0..=680.0)
+                    .default_size(440.0)
+                    .size_range(320.0..=720.0)
                     .frame(
                         Frame::NONE
                             .fill(theme::BG_PANEL)
                             .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                            .corner_radius(CornerRadius::same(8))
+                            .corner_radius(CornerRadius::same(12))
                             .inner_margin(Margin::same(14)),
                     )
                     .show(ui, |ui| {
@@ -41,8 +43,8 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiComm
                         Frame::NONE
                             .fill(theme::BG_PANEL)
                             .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                            .corner_radius(CornerRadius::same(8))
-                            .inner_margin(Margin::same(14)),
+                            .corner_radius(CornerRadius::same(12))
+                            .inner_margin(Margin::same(12)),
                     )
                     .show(ui, |ui| {
                         render_editor_pane(ui, state);
@@ -59,26 +61,51 @@ fn render_editor_pane(ui: &mut egui::Ui, state: &mut AppState) {
     let mut tab_to_select: Option<usize> = None;
     let mut tab_to_close: Option<usize> = None;
 
-    // Tab strip
+    // Antigravity-style clean tab strip
     ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         for (idx, tab) in state.tabs.iter().enumerate() {
             let is_active = idx == state.active_tab_index;
             let title = if tab.dirty {
-                format!("{} *", tab.title)
+                format!("● {}", tab.title)
             } else {
                 tab.title.clone()
             };
 
-            ui.group(|ui| {
-                ui.horizontal(|ui| {
-                    if ui.selectable_label(is_active, title).clicked() {
-                        tab_to_select = Some(idx);
-                    }
-                    if ui.small_button("x").on_hover_text("Close tab").clicked() {
-                        tab_to_close = Some(idx);
-                    }
+            let fill = if is_active {
+                theme::BG_ELEVATED
+            } else {
+                theme::BG_SURFACE
+            };
+            let stroke = if is_active {
+                Stroke::new(1.0_f32, theme::BORDER_ACCENT)
+            } else {
+                Stroke::new(1.0_f32, theme::BORDER_SUBTLE)
+            };
+
+            Frame::NONE
+                .fill(fill)
+                .stroke(stroke)
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(Margin::symmetric(8, 4))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let text_color = if is_active {
+                            theme::TEXT_PRIMARY
+                        } else {
+                            theme::TEXT_MUTED
+                        };
+                        if ui
+                            .selectable_label(false, RichText::new(title).color(text_color))
+                            .clicked()
+                        {
+                            tab_to_select = Some(idx);
+                        }
+                        if ui.small_button("×").on_hover_text("Close tab").clicked() {
+                            tab_to_close = Some(idx);
+                        }
+                    });
                 });
-            });
         }
 
         if ui
@@ -97,103 +124,112 @@ fn render_editor_pane(ui: &mut egui::Ui, state: &mut AppState) {
         state.request_close_tab(idx);
     }
 
-    // File actions toolbar
-    ui.horizontal(|ui| {
-        if ui
-            .small_button("Open...")
-            .on_hover_text(format!("Open file from disk ({}+O)", cmd_key))
-            .clicked()
-        {
-            state.open_file_dialog();
-        }
-        let has_tab = state.active_tab().is_some();
-        if ui
-            .add_enabled(has_tab, egui::Button::new("Save").small())
-            .on_hover_text(format!("Save to disk ({}+S)", cmd_key))
-            .clicked()
-        {
-            let _ = state.save_active_tab();
-        }
-        if ui
-            .add_enabled(has_tab, egui::Button::new("Save As...").small())
-            .on_hover_text(format!("Save to a new path ({}+Shift+S)", cmd_key))
-            .clicked()
-        {
-            let idx = state.active_tab_index;
-            state.open_save_as_dialog(idx);
-        }
-        let has_disk_path = state.active_tab().and_then(|t| t.path.as_ref()).is_some();
-        if ui
-            .add_enabled(has_disk_path, egui::Button::new("Reload").small())
-            .on_hover_text("Reload file from disk")
-            .clicked()
-        {
-            if let Err(err) = state.reload_active_tab() {
-                state.status_notice = Some(err);
-            }
-        }
-    });
+    ui.add_space(6.0);
 
-    ui.separator();
-
+    // Breadcrumb & File Actions Bar
     let workspace_root = state.workspace_root.clone();
-    if let Some(tab) = state.active_tab_mut() {
-        let disp_path = tab.display_path(&workspace_root);
-        ui.horizontal(|ui| {
+    let active_disp = state
+        .active_tab()
+        .map(|t| (t.display_path(&workspace_root), t.dirty, t.path.is_some()));
+
+    ui.horizontal(|ui| {
+        if let Some((disp, dirty, _)) = &active_disp {
             ui.label(
-                RichText::new(disp_path)
+                RichText::new(format!("{} › {}", state.workspace_name, disp))
                     .monospace()
                     .small()
                     .color(theme::TEXT_MUTED),
             );
-            if tab.dirty {
-                ui.label(
-                    RichText::new("Modified (Unsaved)")
-                        .small()
-                        .color(theme::ACCENT_SECONDARY),
-                );
+            if *dirty {
+                theme::status_pill(ui, "Unsaved", theme::WARNING);
             } else {
-                ui.label(
-                    RichText::new("Saved")
-                        .small()
-                        .color(Color32::from_rgb(74, 222, 128)),
-                );
+                theme::status_pill(ui, "Saved", theme::SUCCESS);
+            }
+        }
+
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let has_disk_path = active_disp.as_ref().map(|t| t.2).unwrap_or(false);
+            if ui
+                .add_enabled(has_disk_path, egui::Button::new("Reload").small())
+                .on_hover_text("Reload file from disk")
+                .clicked()
+            {
+                if let Err(err) = state.reload_active_tab() {
+                    state.status_notice = Some(err);
+                }
+            }
+            let has_tab = active_disp.is_some();
+            if ui
+                .add_enabled(has_tab, egui::Button::new("Save As").small())
+                .on_hover_text(format!("Save to a new path ({}+Shift+S)", cmd_key))
+                .clicked()
+            {
+                let idx = state.active_tab_index;
+                state.open_save_as_dialog(idx);
+            }
+            if ui
+                .add_enabled(has_tab, egui::Button::new("Save").small())
+                .on_hover_text(format!("Save to disk ({}+S)", cmd_key))
+                .clicked()
+            {
+                let _ = state.save_active_tab();
+            }
+            if ui
+                .small_button("Open")
+                .on_hover_text(format!("Open file from disk ({}+O)", cmd_key))
+                .clicked()
+            {
+                state.open_file_dialog();
             }
         });
+    });
 
+    ui.add_space(4.0);
+    ui.separator();
+
+    if let Some(tab) = state.active_tab_mut() {
         if let Some(err) = &tab.last_error {
-            ui.label(
-                RichText::new(err)
-                    .small()
-                    .color(Color32::from_rgb(248, 113, 113)),
-            );
+            ui.label(RichText::new(err).small().color(theme::DANGER));
         }
 
         ui.add_space(4.0);
 
-        ScrollArea::vertical()
-            .id_salt(("hostcode_editor_scroll", tab.id))
+        Frame::NONE
+            .fill(theme::BG_CANVAS)
+            .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
+            .corner_radius(CornerRadius::same(8))
+            .inner_margin(Margin::same(8))
             .show(ui, |ui| {
-                let response = ui.add(
-                    TextEdit::multiline(&mut tab.content)
-                        .code_editor()
-                        .lock_focus(true)
-                        .desired_rows(28)
-                        .desired_width(f32::INFINITY),
-                );
-                if response.changed() {
-                    tab.recompute_dirty();
-                }
+                ScrollArea::vertical()
+                    .id_salt(("hostcode_editor_scroll", tab.id))
+                    .show(ui, |ui| {
+                        let response = ui.add(
+                            TextEdit::multiline(&mut tab.content)
+                                .code_editor()
+                                .frame(Frame::NONE)
+                                .lock_focus(true)
+                                .desired_rows(30)
+                                .desired_width(f32::INFINITY),
+                        );
+                        if response.changed() {
+                            tab.recompute_dirty();
+                        }
+                    });
             });
     } else {
         ui.vertical_centered(|ui| {
-            ui.add_space(40.0);
-            ui.label(RichText::new("No open tabs").color(theme::TEXT_MUTED));
+            ui.add_space(48.0);
+            ui.label(
+                RichText::new("No open buffers")
+                    .size(15.0)
+                    .color(theme::TEXT_MUTED),
+            );
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if ui.button("Open File...").clicked() {
                     state.open_file_dialog();
                 }
-                if ui.button("Create New Tab").clicked() {
+                if ui.button("+ New File Tab").clicked() {
                     state.open_new_tab();
                 }
             });
@@ -202,187 +238,507 @@ fn render_editor_pane(ui: &mut egui::Ui, state: &mut AppState) {
 }
 
 fn render_agent_pane(ui: &mut egui::Ui, state: &mut AppState, commands: &mut Vec<UiCommand>) {
+    // Conversation Canvas Header
+    let session_title = state
+        .active_session()
+        .map(|s| s.title.clone())
+        .unwrap_or_else(|| "Main Session".into());
+
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Agent").strong());
+        ui.label(
+            RichText::new("◈")
+                .size(15.0)
+                .color(theme::ACCENT_PRIMARY),
+        );
+        ui.label(
+            RichText::new(&session_title)
+                .strong()
+                .size(14.5)
+                .color(theme::TEXT_PRIMARY),
+        );
         if state.agent_busy {
-            ui.label(
-                RichText::new("Working...")
-                    .small()
-                    .color(theme::ACCENT_SECONDARY),
-            );
-            if ui.small_button("Cancel").clicked() {
-                commands.push(UiCommand::CancelAgent);
-            }
+            theme::status_pill(ui, "Working...", theme::ACCENT_SECONDARY);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("Agents Hub").clicked() {
+
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if ui.small_button("+ Thread").clicked() {
+                state.create_new_session();
+            }
+            if ui.small_button("Swarm").clicked() {
                 state.layout.workspace_mode = WorkspaceMode::Agents;
                 state.mark_layout_dirty();
             }
         });
     });
 
-    // Mode + Provider controls
-    ui.horizontal_wrapped(|ui| {
-        egui::ComboBox::from_id_salt("agent_mode_select")
-            .selected_text(state.agent_mode.label())
-            .show_ui(ui, |ui| {
-                ui.selectable_value(
-                    &mut state.agent_mode,
-                    AgentRunMode::MissionPlan,
-                    AgentRunMode::MissionPlan.label(),
-                );
-                ui.selectable_value(
-                    &mut state.agent_mode,
-                    AgentRunMode::Chat,
-                    AgentRunMode::Chat.label(),
-                );
-                ui.selectable_value(
-                    &mut state.agent_mode,
-                    AgentRunMode::ToolLoop,
-                    AgentRunMode::ToolLoop.label(),
-                );
-            });
-
-        egui::ComboBox::from_id_salt("agent_provider_select")
-            .selected_text(&state.agent_provider_id)
-            .show_ui(ui, |ui| {
-                for spec in host_ai_api::provider::CATALOG {
-                    let configured = host_ai_api::provider::is_configured(spec);
-                    let label = if configured {
-                        format!("{} (ready)", spec.id)
-                    } else {
-                        format!("{} (no {})", spec.id, spec.env_key)
-                    };
-                    if ui
-                        .selectable_label(state.agent_provider_id == spec.id, label)
-                        .clicked()
-                    {
-                        state.agent_provider_id = spec.id.to_string();
-                        state.agent_model = spec.default_model.to_string();
-                    }
-                }
-            });
-
-        ui.add(
-            TextEdit::singleline(&mut state.agent_model)
-                .desired_width(135.0)
-                .hint_text("model"),
-        );
-    });
-
-    if state.agent_mode != AgentRunMode::Chat {
-        ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut state.agent_allow_write, "Allow Write");
-            ui.checkbox(&mut state.agent_allow_run, "Allow Run");
-            if state.agent_mode == AgentRunMode::ToolLoop {
-                ui.checkbox(&mut state.agent_approve_side_effects, "Auto-Approve Staged");
-            }
-        });
-    }
-
+    ui.add_space(6.0);
     ui.separator();
 
-    let composer_reserve = 56.0;
-    let stream_height = (ui.available_height() - composer_reserve).max(110.0);
+    // Reserve bottom space for docked permission banner (if needed) + floating composer card
+    let needs_trust_banner = !state.workspace_trusted && state.agent_mode != AgentRunMode::MissionPlan;
+    let slash_reserve = if state.show_slash_menu { 94.0 } else { 0.0 };
+    let banner_reserve = if needs_trust_banner { 44.0 } else { 0.0 };
+    let composer_reserve = 112.0 + banner_reserve + slash_reserve;
+    let stream_height = (ui.available_height() - composer_reserve).max(120.0);
 
+    // Antigravity Conversation Stream
     ScrollArea::vertical()
         .id_salt("hostcode_agent_scroll")
         .max_height(stream_height)
         .stick_to_bottom(true)
         .show(ui, |ui| {
+            ui.add_space(6.0);
             if let Some(session) = state.active_session() {
-                for msg in &session.messages {
-                    let role_color = match msg.role.as_str() {
-                        "You" => theme::ACCENT_SECONDARY,
-                        "Error" => Color32::from_rgb(248, 113, 113),
-                        _ => theme::ACCENT_PRIMARY,
-                    };
-
-                    Frame::NONE
-                        .fill(theme::BG_SURFACE)
-                        .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                        .corner_radius(CornerRadius::same(6))
-                        .inner_margin(Margin::same(14))
-                        .show(ui, |ui| {
-                            ui.label(RichText::new(&msg.role).strong().small().color(role_color));
-                            ui.add_space(2.0);
-                            ui.label(&msg.content);
-                            if !msg.events.is_empty() {
-                                ui.add_space(4.0);
-                                ui.collapsing(
-                                    RichText::new(format!("Trace ({} events)", msg.events.len()))
-                                        .small()
-                                        .color(theme::TEXT_MUTED),
-                                    |ui| {
-                                        for ev in &msg.events {
+                let avail_w = ui.available_width();
+                for (msg_idx, msg) in session.messages.iter().enumerate() {
+                    if msg.role == "You" {
+                        // Antigravity Signature: Right-Aligned User Message Bubble
+                        ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
+                            let bubble_w = (avail_w * 0.78).min(540.0).max(180.0);
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(bubble_w, 0.0),
+                                Layout::top_down(Align::LEFT),
+                                |ui| {
+                                    Frame::NONE
+                                        .fill(theme::BG_USER_BUBBLE)
+                                        .stroke(Stroke::new(1.0_f32, theme::BORDER_ACCENT))
+                                        .corner_radius(CornerRadius::same(12))
+                                        .inner_margin(Margin::symmetric(12, 9))
+                                        .show(ui, |ui| {
                                             ui.label(
-                                                RichText::new(ev)
-                                                    .monospace()
-                                                    .small()
-                                                    .color(theme::TEXT_MUTED),
+                                                RichText::new(&msg.content)
+                                                    .color(theme::TEXT_PRIMARY),
                                             );
-                                        }
-                                    },
-                                );
-                            }
+                                        });
+                                },
+                            );
                         });
-                    ui.add_space(6.0);
+                    } else {
+                        // Left-Aligned Agent / Error Stream Entry
+                        let is_err = msg.role == "Error";
+                        let header_color = if is_err {
+                            theme::DANGER
+                        } else {
+                            theme::ACCENT_PRIMARY
+                        };
+                        let border = if is_err {
+                            theme::DANGER.gamma_multiply(0.55)
+                        } else {
+                            theme::BORDER_SUBTLE
+                        };
+
+                        Frame::NONE
+                            .fill(theme::BG_SURFACE)
+                            .stroke(Stroke::new(1.0_f32, border))
+                            .corner_radius(CornerRadius::same(12))
+                            .inner_margin(Margin::symmetric(13, 10))
+                            .show(ui, |ui| {
+                                ui.set_min_width((avail_w - 28.0).max(160.0));
+                                ui.horizontal(|ui| {
+                                    let icon = if is_err { "▲" } else { "◈" };
+                                    ui.label(
+                                        RichText::new(format!("{} {}", icon, msg.role))
+                                            .small()
+                                            .strong()
+                                            .color(header_color),
+                                    );
+                                    if !msg.events.is_empty() {
+                                        theme::status_pill(
+                                            ui,
+                                            &format!("Worked · {} steps", msg.events.len()),
+                                            theme::ACCENT_SECONDARY,
+                                        );
+                                    }
+                                });
+                                ui.add_space(5.0);
+                                ui.label(
+                                    RichText::new(&msg.content).color(theme::TEXT_PRIMARY),
+                                );
+
+                                // Antigravity Collapsible Action/Trace Row
+                                if !msg.events.is_empty() {
+                                    ui.add_space(6.0);
+                                    ui.push_id(("trace", msg_idx), |ui| {
+                                        ui.collapsing(
+                                            RichText::new(format!(
+                                                "Inspect execution trace ({} events)",
+                                                msg.events.len()
+                                            ))
+                                            .small()
+                                            .color(theme::TEXT_MUTED),
+                                            |ui| {
+                                                Frame::NONE
+                                                    .fill(theme::BG_CANVAS)
+                                                    .stroke(Stroke::new(
+                                                        1.0_f32,
+                                                        theme::BORDER_SUBTLE,
+                                                    ))
+                                                    .corner_radius(CornerRadius::same(8))
+                                                    .inner_margin(Margin::same(8))
+                                                    .show(ui, |ui| {
+                                                        for ev in &msg.events {
+                                                            ui.label(
+                                                                RichText::new(ev)
+                                                                    .monospace()
+                                                                    .small()
+                                                                    .color(theme::TEXT_MUTED),
+                                                            );
+                                                        }
+                                                    });
+                                            },
+                                        );
+                                    });
+                                }
+                            });
+                    }
+                    ui.add_space(8.0);
                 }
             }
         });
 
-    ui.separator();
+    ui.add_space(4.0);
 
-    ui.horizontal(|ui| {
-        let input_width = (ui.available_width() - 70.0).max(120.0);
+    // Docked Permission / Trust Card right above the composer (Antigravity pattern)
+    if needs_trust_banner {
+        Frame::NONE
+            .fill(theme::WARNING.gamma_multiply(0.10))
+            .stroke(Stroke::new(1.0_f32, theme::WARNING.gamma_multiply(0.45)))
+            .corner_radius(CornerRadius::same(10))
+            .inner_margin(Margin::symmetric(10, 6))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(
+                            "▲ Untrusted workspace: live Chat & Tool Loop require Workspace Trust.",
+                        )
+                        .small()
+                        .color(theme::WARNING),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.small_button("Trust Workspace").clicked() {
+                            state.workspace_trusted = true;
+                            state.status_notice = Some("Workspace trust granted".into());
+                        }
+                    });
+                });
+            });
+        ui.add_space(6.0);
+    }
+
+    // Optional Slash Command Quick Menu docked above composer
+    if state.show_slash_menu {
+        Frame::NONE
+            .fill(theme::BG_SURFACE)
+            .stroke(Stroke::new(1.0_f32, theme::BORDER_ACCENT))
+            .corner_radius(CornerRadius::same(10))
+            .inner_margin(Margin::same(8))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    theme::section_kicker(ui, "SLASH COMMANDS");
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.small_button("×").clicked() {
+                            state.show_slash_menu = false;
+                        }
+                    });
+                });
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    for (cmd, desc) in [
+                        ("/plan", "Switch to Mission Plan (Offline)"),
+                        ("/chat", "Switch to live Chat"),
+                        ("/tools", "Switch to Tool Loop"),
+                        ("/test", "Run cargo test --workspace"),
+                        ("/status", "Run git status -sb"),
+                        ("/clear", "Start new conversation"),
+                    ] {
+                        if ui.small_button(cmd).on_hover_text(desc).clicked() {
+                            apply_slash_shortcut(state, commands, cmd);
+                            state.show_slash_menu = false;
+                        }
+                    }
+                });
+            });
+        ui.add_space(6.0);
+    }
+
+    // Antigravity Floating Bottom Composer Card
+    let mut trigger_send = false;
+    let composer_id = ui.make_persistent_id("antigravity_composer_input");
+    let is_focused = ui.ctx().memory(|m| m.has_focus(composer_id));
+
+    theme::composer_frame(is_focused).show(ui, |ui| {
+        // Multi-line input area
         let input_resp = ui.add(
-            TextEdit::singleline(&mut state.agent_input)
-                .hint_text("Ask HostCode Agent or enter a mission goal...")
-                .desired_width(input_width),
+            TextEdit::multiline(&mut state.agent_input)
+                .id(composer_id)
+                .frame(Frame::NONE)
+                .desired_rows(2)
+                .desired_width(f32::INFINITY)
+                .hint_text("Ask HostCode Agent, type / for commands, or enter a mission goal..."),
         );
 
-        let enter_pressed = input_resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-        let send_clicked = ui
-            .add_enabled(!state.agent_busy, egui::Button::new("Send"))
-            .clicked();
-
-        if (enter_pressed || send_clicked)
-            && !state.agent_busy
-            && !state.agent_input.trim().is_empty()
-        {
-            let prompt = std::mem::take(&mut state.agent_input);
-            let active_file_path = state
-                .active_tab()
-                .map(|t| t.display_path(&state.workspace_root));
-            let active_file_content = state.active_tab().map(|t| t.content.clone());
-
-            let session_id = state.active_session().map(|s| s.id).unwrap_or(1);
-            if let Some(session) = state.active_session_mut() {
-                session.messages.push(ChatMessage {
-                    role: "You".into(),
-                    content: prompt.clone(),
-                    events: Vec::new(),
-                });
-                state.sessions_dirty = true;
-            }
-            state.agent_busy = true;
-            commands.push(UiCommand::SendAgentPrompt {
-                session_id,
-                prompt,
-                provider_id: state.agent_provider_id.clone(),
-                model: state.agent_model.clone(),
-                workspace_root: state.workspace_root.clone(),
-                trusted: state.workspace_trusted,
-                allow_write: state.agent_allow_write,
-                allow_run: state.agent_allow_run,
-                approve_side_effects: state.agent_approve_side_effects,
-                active_file_path,
-                active_file_content,
-                mode: state.agent_mode,
-            });
+        // Open slash menu automatically if user types a bare "/"
+        if state.agent_input.trim() == "/" {
+            state.show_slash_menu = true;
         }
+
+        let enter_without_shift = input_resp.has_focus()
+            && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
+        if enter_without_shift {
+            // Strip the trailing newline inserted by Enter in multiline TextEdit
+            if state.agent_input.ends_with('\n') {
+                state.agent_input.pop();
+            }
+            trigger_send = true;
+        }
+
+        ui.add_space(6.0);
+
+        // Bottom Composer Toolbar (Context @, Slash /, Mode, Model, Permissions, Send/Stop)
+        ui.horizontal_wrapped(|ui| {
+            // @ Active File context chip
+            let active_label = state
+                .active_tab()
+                .map(|t| format!("@ {}", t.title))
+                .unwrap_or_else(|| "@ no file".into());
+            let ctx_color = if state.attach_active_file && state.active_tab().is_some() {
+                theme::ACCENT_SECONDARY
+            } else {
+                theme::TEXT_MUTED
+            };
+            if ui
+                .selectable_label(
+                    state.attach_active_file,
+                    RichText::new(active_label).small().color(ctx_color),
+                )
+                .on_hover_text("Attach active editor buffer as context")
+                .clicked()
+            {
+                state.attach_active_file = !state.attach_active_file;
+            }
+
+            // / Slash commands toggle
+            if ui
+                .selectable_label(state.show_slash_menu, RichText::new("/").strong())
+                .on_hover_text("Slash commands")
+                .clicked()
+            {
+                state.show_slash_menu = !state.show_slash_menu;
+            }
+
+            // Mode selector pill
+            egui::ComboBox::from_id_salt("agent_mode_select")
+                .selected_text(state.agent_mode.label())
+                .width(128.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut state.agent_mode,
+                        AgentRunMode::MissionPlan,
+                        AgentRunMode::MissionPlan.label(),
+                    );
+                    ui.selectable_value(
+                        &mut state.agent_mode,
+                        AgentRunMode::Chat,
+                        AgentRunMode::Chat.label(),
+                    );
+                    ui.selectable_value(
+                        &mut state.agent_mode,
+                        AgentRunMode::ToolLoop,
+                        AgentRunMode::ToolLoop.label(),
+                    );
+                });
+
+            // Provider selector pill
+            egui::ComboBox::from_id_salt("agent_provider_select")
+                .selected_text(&state.agent_provider_id)
+                .width(96.0)
+                .show_ui(ui, |ui| {
+                    for spec in host_ai_api::provider::CATALOG {
+                        let configured = host_ai_api::provider::is_configured(spec);
+                        let label = if configured {
+                            format!("{} (ready)", spec.id)
+                        } else {
+                            format!("{} (no {})", spec.id, spec.env_key)
+                        };
+                        if ui
+                            .selectable_label(state.agent_provider_id == spec.id, label)
+                            .clicked()
+                        {
+                            state.agent_provider_id = spec.id.to_string();
+                            state.agent_model = spec.default_model.to_string();
+                        }
+                    }
+                });
+
+            ui.add(
+                TextEdit::singleline(&mut state.agent_model)
+                    .desired_width(118.0)
+                    .hint_text("model"),
+            );
+
+            // Compact Permissions menu button (Antigravity per-conversation permissions picker)
+            if state.agent_mode != AgentRunMode::Chat {
+                let perm_summary = match (
+                    state.agent_allow_write,
+                    state.agent_allow_run,
+                    state.agent_approve_side_effects,
+                ) {
+                    (false, false, _) => "Perms: Read-Only",
+                    (true, false, false) => "Perms: Write",
+                    (false, true, false) => "Perms: Run",
+                    (true, true, false) => "Perms: Write+Run",
+                    (_, _, true) => "Perms: Auto",
+                };
+                ui.menu_button(RichText::new(perm_summary).small(), |ui| {
+                    ui.checkbox(&mut state.agent_allow_write, "Allow File Write");
+                    ui.checkbox(&mut state.agent_allow_run, "Allow Command Run");
+                    if state.agent_mode == AgentRunMode::ToolLoop {
+                        ui.checkbox(
+                            &mut state.agent_approve_side_effects,
+                            "Auto-Approve Staged Diffs",
+                        );
+                    }
+                });
+            }
+
+            // Right-aligned Send / Stop Primary Action Button
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if state.agent_busy {
+                    let stop_btn = egui::Button::new(
+                        RichText::new("■ Stop").small().strong().color(theme::BG_CANVAS),
+                    )
+                    .fill(theme::DANGER)
+                    .corner_radius(CornerRadius::same(8));
+                    if ui.add(stop_btn).clicked() {
+                        commands.push(UiCommand::CancelAgent);
+                    }
+                } else {
+                    let can_send = !state.agent_input.trim().is_empty();
+                    let send_btn = egui::Button::new(
+                        RichText::new("↑ Send")
+                            .small()
+                            .strong()
+                            .color(if can_send {
+                                theme::BG_CANVAS
+                            } else {
+                                theme::TEXT_MUTED
+                            }),
+                    )
+                    .fill(if can_send {
+                        theme::ACCENT_PRIMARY
+                    } else {
+                        theme::BG_SURFACE
+                    })
+                    .corner_radius(CornerRadius::same(8));
+                    if ui.add_enabled(can_send, send_btn).clicked() {
+                        trigger_send = true;
+                    }
+                }
+            });
+        });
     });
+
+    if trigger_send && !state.agent_busy {
+        let trimmed = state.agent_input.trim().to_string();
+        if trimmed.is_empty() {
+            return;
+        }
+        if matches!(
+            trimmed.as_str(),
+            "/plan" | "/chat" | "/tools" | "/test" | "/status" | "/clear"
+        ) {
+            state.agent_input.clear();
+            state.show_slash_menu = false;
+            apply_slash_shortcut(state, commands, &trimmed);
+            return;
+        }
+
+        let prompt = std::mem::take(&mut state.agent_input);
+        state.show_slash_menu = false;
+        let (active_file_path, active_file_content) = if state.attach_active_file {
+            (
+                state
+                    .active_tab()
+                    .map(|t| t.display_path(&state.workspace_root)),
+                state.active_tab().map(|t| t.content.clone()),
+            )
+        } else {
+            (None, None)
+        };
+
+        let session_id = state.active_session().map(|s| s.id).unwrap_or(1);
+        if let Some(session) = state.active_session_mut() {
+            session.messages.push(ChatMessage {
+                role: "You".into(),
+                content: prompt.clone(),
+                events: Vec::new(),
+            });
+            state.sessions_dirty = true;
+        }
+        state.agent_busy = true;
+        commands.push(UiCommand::SendAgentPrompt {
+            session_id,
+            prompt,
+            provider_id: state.agent_provider_id.clone(),
+            model: state.agent_model.clone(),
+            workspace_root: state.workspace_root.clone(),
+            trusted: state.workspace_trusted,
+            allow_write: state.agent_allow_write,
+            allow_run: state.agent_allow_run,
+            approve_side_effects: state.agent_approve_side_effects,
+            active_file_path,
+            active_file_content,
+            mode: state.agent_mode,
+        });
+    }
+}
+
+fn apply_slash_shortcut(state: &mut AppState, commands: &mut Vec<UiCommand>, cmd: &str) {
+    match cmd {
+        "/plan" => {
+            state.agent_mode = AgentRunMode::MissionPlan;
+            state.status_notice = Some("Agent mode: Mission Plan (Offline)".into());
+        }
+        "/chat" => {
+            state.agent_mode = AgentRunMode::Chat;
+            state.status_notice = Some("Agent mode: Chat".into());
+        }
+        "/tools" => {
+            state.agent_mode = AgentRunMode::ToolLoop;
+            state.status_notice = Some("Agent mode: Tool Loop".into());
+        }
+        "/clear" => {
+            state.create_new_session();
+            state.status_notice = Some("Started new conversation".into());
+        }
+        "/test" => {
+            state.layout.terminal_open = true;
+            state.mark_layout_dirty();
+            if !state.terminal_busy {
+                state.terminal_history.push("cargo test --workspace".into());
+                state.terminal_busy = true;
+                commands.push(UiCommand::RunTerminalCommand {
+                    workspace_root: state.workspace_root.clone(),
+                    trusted: state.workspace_trusted,
+                    command_line: "cargo test --workspace".into(),
+                });
+            }
+        }
+        "/status" => {
+            state.layout.terminal_open = true;
+            state.mark_layout_dirty();
+            if !state.terminal_busy {
+                state.terminal_history.push("git status -sb".into());
+                state.terminal_busy = true;
+                commands.push(UiCommand::RunTerminalCommand {
+                    workspace_root: state.workspace_root.clone(),
+                    trusted: state.workspace_trusted,
+                    command_line: "git status -sb".into(),
+                });
+            }
+        }
+        _ => {}
+    }
 }
 
 fn render_file_dialog(ui: &mut egui::Ui, state: &mut AppState) {

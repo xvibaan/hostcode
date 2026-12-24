@@ -42,8 +42,11 @@ impl HostCodeApp {
     }
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        let toggle_palette = KeyboardShortcut::new(Modifiers::COMMAND, Key::K);
         let toggle_sidebar = KeyboardShortcut::new(Modifiers::COMMAND, Key::B);
         let toggle_terminal = KeyboardShortcut::new(Modifiers::COMMAND, Key::J);
+        let toggle_overview = KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::O);
+        let toggle_overview_max = KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::M);
         let toggle_desktop = KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::D);
         let new_tab = KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
         let open_file = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
@@ -58,6 +61,18 @@ impl HostCodeApp {
         let mode_research = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num6);
 
         ctx.input_mut(|i| {
+            if i.consume_shortcut(&toggle_palette) {
+                self.state.command_palette_open = !self.state.command_palette_open;
+            }
+            if i.consume_shortcut(&toggle_overview) {
+                self.state.layout.overview_open = !self.state.layout.overview_open;
+                self.state.mark_layout_dirty();
+            }
+            if i.consume_shortcut(&toggle_overview_max) {
+                self.state.layout.overview_open = true;
+                self.state.layout.overview_maximized = !self.state.layout.overview_maximized;
+                self.state.mark_layout_dirty();
+            }
             if i.consume_shortcut(&toggle_sidebar) {
                 self.state.layout.sidebar_open = !self.state.layout.sidebar_open;
                 self.state.mark_layout_dirty();

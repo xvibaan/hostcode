@@ -1,7 +1,8 @@
 pub mod agents_panel;
+pub mod command_palette;
 pub mod desktop_drawer;
 pub mod downloads_panel;
-pub mod home;
+pub mod overview_panel;
 pub mod research_panel;
 pub mod sidebar;
 pub mod status_bar;
@@ -31,6 +32,11 @@ pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) -> Vec<UiCommand> {
         terminal_panel::render(ui, state, &mut commands);
     }
 
+    if state.layout.overview_open {
+        overview_panel::render(ui, state, &mut commands);
+    }
+
     workspace::render(ui, state, &mut commands);
+    command_palette::render(ui, state, &mut commands);
     commands
 }
