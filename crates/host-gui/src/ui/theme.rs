@@ -15,6 +15,7 @@ pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(230, 237, 243);
 pub const TEXT_MUTED: Color32 = Color32::from_rgb(148, 163, 184);
 pub const ACCENT_PRIMARY: Color32 = Color32::from_rgb(96, 165, 250);
 pub const BG_HOVER: Color32 = Color32::from_rgb(34, 43, 57);
+pub const BG_ELEVATED: Color32 = Color32::from_rgb(35, 45, 62);
 pub const SUCCESS: Color32 = Color32::from_rgb(74, 222, 128);
 pub const WARNING: Color32 = Color32::from_rgb(250, 204, 21);
 pub const ACCENT_SECONDARY: Color32 = Color32::from_rgb(56, 189, 248);
