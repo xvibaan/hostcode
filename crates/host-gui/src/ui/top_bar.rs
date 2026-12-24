@@ -1,5 +1,6 @@
 use egui::{
-    Align, Color32, Frame, Layout, Margin, PointerButton, RichText, Sense, Stroke, ViewportCommand,
+    Align, CornerRadius, Frame, Layout, Margin, PointerButton, RichText, Sense, Stroke,
+    ViewportCommand,
 };
 
 use crate::platform;
@@ -18,39 +19,77 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                 .inner_margin(Margin {
                     left: platform::top_bar_left_inset() as i8,
                     right: 14,
-                    top: 8,
-                    bottom: 8,
+                    top: 7,
+                    bottom: 7,
                 }),
         )
         .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
-                // Native-style menu bar (File / View / Help) like a
-                // Windows/Linux desktop app; on macOS it sits next to
-                // the traffic lights since eframe has no native menu bar.
+                // Sidebar collapse button (Antigravity top-left anchor)
+                if ui
+                    .selectable_label(state.layout.sidebar_open, "◧")
+                    .on_hover_text(format!("Toggle Sidebar ({}+B)", cmd_key))
+                    .clicked()
+                {
+                    state.layout.sidebar_open = !state.layout.sidebar_open;
+                    state.mark_layout_dirty();
+                }
+
+                // Compact desktop menu bar
                 ui.menu_button("File", |ui| {
+                    if ui.button("New Conversation").clicked() {
+                        state.create_new_session();
+                        ui.close();
+                    }
+                    if ui.button("New File Tab").clicked() {
+                        state.open_new_tab();
+                        ui.close();
+                    }
+                    if ui.button("Open File...").clicked() {
+                        state.open_file_dialog();
+                        ui.close();
+                    }
+                    if ui.button("Open Workspace Folder...").clicked() {
+                        state.open_folder_dialog();
+                        ui.close();
+                    }
+                    ui.separator();
                     if ui.button("Quit").clicked() {
                         ui.ctx().send_viewport_cmd(ViewportCommand::Close);
                         ui.close();
                     }
                 });
                 ui.menu_button("View", |ui| {
-                    if ui.button("Toggle Sidebar").clicked() {
+                    if ui.button(format!("Command Palette ({}+K)", cmd_key)).clicked() {
+                        state.command_palette_open = true;
+                        ui.close();
+                    }
+                    if ui.button(format!("Toggle Sidebar ({}+B)", cmd_key)).clicked() {
                         state.layout.sidebar_open = !state.layout.sidebar_open;
                         state.mark_layout_dirty();
                         ui.close();
                     }
-                    if ui.button("Toggle Terminal").clicked() {
+                    if ui
+                        .button(format!("Toggle Overview Panel ({}+Shift+O)", cmd_key))
+                        .clicked()
+                    {
+                        state.layout.overview_open = !state.layout.overview_open;
+                        state.mark_layout_dirty();
+                        ui.close();
+                    }
+                    if ui.button(format!("Toggle Terminal ({}+J)", cmd_key)).clicked() {
                         state.layout.terminal_open = !state.layout.terminal_open;
                         state.mark_layout_dirty();
                         ui.close();
                     }
                     ui.separator();
                     for (label, mode) in [
-                        ("Split", WorkspaceMode::Split),
-                        ("Editor", WorkspaceMode::EditorOnly),
-                        ("Agent", WorkspaceMode::AgentOnly),
-                        ("Agents Hub", WorkspaceMode::Agents),
-                        ("Downloads", WorkspaceMode::Downloads),
+                        ("Split IDE", WorkspaceMode::Split),
+                        ("Agent Canvas", WorkspaceMode::AgentOnly),
+                        ("Editor Only", WorkspaceMode::EditorOnly),
+                        ("Swarm / Agents", WorkspaceMode::Agents),
+                        ("Browser / Research", WorkspaceMode::Research),
+                        ("Models / Downloads", WorkspaceMode::Downloads),
                     ] {
                         if ui.button(label).clicked() {
                             state.layout.workspace_mode = mode;
@@ -61,35 +100,45 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                 });
                 ui.menu_button("Help", |ui| {
                     ui.label(format!("HostCode · {}", platform::os_label()));
-                    ui.label("Native window, theme and font follow your OS.");
+                    ui.label("Native Rust GUI · Antigravity-style workspace.");
                 });
-                ui.separator();
+
+                ui.add_space(4.0);
                 ui.label(
-                    RichText::new("HostCode")
+                    RichText::new("◈ HostCode")
                         .strong()
-                        .size(15.5)
+                        .size(14.5)
                         .color(theme::TEXT_PRIMARY),
                 );
-                ui.separator();
-                ui.label(RichText::new(&state.workspace_name).color(theme::TEXT_MUTED));
-                ui.add_space(6.0);
-
-                let trust_label = if state.workspace_trusted {
-                    RichText::new("Trusted")
-                        .small()
-                        .color(Color32::from_rgb(74, 222, 128))
-                } else {
-                    RichText::new("Untrusted")
-                        .small()
-                        .color(Color32::from_rgb(250, 204, 21))
-                };
+                ui.label(RichText::new("/").color(theme::BORDER_STRONG));
                 if ui
-                    .selectable_label(state.workspace_trusted, trust_label)
-                    .on_hover_text(
-                        "Toggle explicit workspace trust (required for terminal commands and live agent calls)",
-                    )
+                    .button(RichText::new(&state.workspace_name).color(theme::TEXT_SECONDARY))
+                    .on_hover_text("Switch workspace folder")
                     .clicked()
                 {
+                    state.open_folder_dialog();
+                }
+
+                // Interactive Trust Shield Pill
+                let (trust_text, trust_color) = if state.workspace_trusted {
+                    ("● Trusted", theme::SUCCESS)
+                } else {
+                    ("▲ Untrusted", theme::WARNING)
+                };
+                let trust_resp = Frame::NONE
+                    .fill(trust_color.gamma_multiply(0.14))
+                    .stroke(Stroke::new(1.0_f32, trust_color.gamma_multiply(0.45)))
+                    .corner_radius(CornerRadius::same(10))
+                    .inner_margin(Margin::symmetric(8, 3))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(trust_text).small().strong().color(trust_color));
+                    })
+                    .response
+                    .interact(Sense::click())
+                    .on_hover_text(
+                        "Toggle explicit workspace trust (required for terminal commands and live agent calls)",
+                    );
+                if trust_resp.clicked() {
                     state.workspace_trusted = !state.workspace_trusted;
                     state.status_notice = Some(if state.workspace_trusted {
                         "Workspace trust granted".into()
@@ -98,63 +147,88 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                     });
                 }
 
-                ui.add_space(10.0);
+                ui.add_space(8.0);
 
+                // Antigravity Segmented View Switcher Pill Container
                 let prev_mode = state.layout.workspace_mode;
-                ui.selectable_value(&mut state.layout.workspace_mode, WorkspaceMode::Split, "Split")
-                    .on_hover_text(format!("{}+1", cmd_key));
-                ui.selectable_value(
-                    &mut state.layout.workspace_mode,
-                    WorkspaceMode::EditorOnly,
-                    "Editor",
-                )
-                .on_hover_text(format!("{}+2", cmd_key));
-                ui.selectable_value(
-                    &mut state.layout.workspace_mode,
-                    WorkspaceMode::AgentOnly,
-                    "Agent",
-                )
-                .on_hover_text(format!("{}+3", cmd_key));
-                ui.selectable_value(
-                    &mut state.layout.workspace_mode,
-                    WorkspaceMode::Agents,
-                    "Agents Hub",
-                )
-                .on_hover_text(format!("{}+4", cmd_key));
+                Frame::NONE
+                    .fill(theme::BG_CANVAS)
+                    .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
+                    .corner_radius(CornerRadius::same(10))
+                    .inner_margin(Margin::symmetric(4, 2))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 3.0;
+                            ui.selectable_value(
+                                &mut state.layout.workspace_mode,
+                                WorkspaceMode::Split,
+                                "Split",
+                            )
+                            .on_hover_text(format!("Editor + Agent ({}+1)", cmd_key));
+                            ui.selectable_value(
+                                &mut state.layout.workspace_mode,
+                                WorkspaceMode::AgentOnly,
+                                "Agent",
+                            )
+                            .on_hover_text(format!("Antigravity Agent Canvas ({}+3)", cmd_key));
+                            ui.selectable_value(
+                                &mut state.layout.workspace_mode,
+                                WorkspaceMode::EditorOnly,
+                                "Editor",
+                            )
+                            .on_hover_text(format!("Code Editor ({}+2)", cmd_key));
+                            ui.selectable_value(
+                                &mut state.layout.workspace_mode,
+                                WorkspaceMode::Agents,
+                                "Swarm",
+                            )
+                            .on_hover_text(format!("Agents & Missions Hub ({}+4)", cmd_key));
+                            ui.selectable_value(
+                                &mut state.layout.workspace_mode,
+                                WorkspaceMode::Research,
+                                "Browser",
+                            )
+                            .on_hover_text(format!("Read-Only Web Browser ({}+6)", cmd_key));
 
-                let dl_active = state.active_downloads_count();
-                let dl_label = if dl_active > 0 {
-                    format!("Downloads ({})", dl_active)
-                } else {
-                    "Downloads".into()
-                };
-                ui.selectable_value(
-                    &mut state.layout.workspace_mode,
-                    WorkspaceMode::Downloads,
-                    dl_label,
-                )
-                .on_hover_text(format!("{}+5", cmd_key));
-                ui.selectable_value(
-                    &mut state.layout.workspace_mode,
-                    WorkspaceMode::Research,
-                    "Browser / Research",
-                )
-                .on_hover_text(format!("{}+6", cmd_key));
+                            let dl_active = state.active_downloads_count();
+                            let dl_label = if dl_active > 0 {
+                                format!("Models ({})", dl_active)
+                            } else {
+                                "Models".into()
+                            };
+                            ui.selectable_value(
+                                &mut state.layout.workspace_mode,
+                                WorkspaceMode::Downloads,
+                                dl_label,
+                            )
+                            .on_hover_text(format!("Models & Downloads ({}+5)", cmd_key));
+                        });
+                    });
 
                 if state.layout.workspace_mode != prev_mode {
                     state.mark_layout_dirty();
                 }
 
+                // Right-aligned Antigravity Controls
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
-                        .selectable_label(state.layout.desktop_drawer_open, "Desktop Control")
+                        .selectable_label(state.layout.desktop_drawer_open, "Desktop")
                         .on_hover_text(format!(
-                            "Inspect reserved Desktop Control slot (OFF by default · {}+Shift+D)",
+                            "Reserved Desktop Control slot (OFF by default · {}+Shift+D)",
                             cmd_key
                         ))
                         .clicked()
                     {
                         state.layout.desktop_drawer_open = !state.layout.desktop_drawer_open;
+                        state.mark_layout_dirty();
+                    }
+
+                    if ui
+                        .selectable_label(state.layout.overview_open, "Overview")
+                        .on_hover_text(format!("Toggle Overview side panel ({}+Shift+O)", cmd_key))
+                        .clicked()
+                    {
+                        state.layout.overview_open = !state.layout.overview_open;
                         state.mark_layout_dirty();
                     }
 
@@ -167,13 +241,21 @@ pub fn render(ui: &mut egui::Ui, state: &mut AppState) {
                         state.mark_layout_dirty();
                     }
 
+                    // Command Palette Pill Button
+                    let palette_btn = egui::Button::new(
+                        RichText::new(format!("⌘ {}+K", cmd_key))
+                            .small()
+                            .color(theme::TEXT_SECONDARY),
+                    )
+                    .fill(theme::BG_SURFACE)
+                    .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
+                    .corner_radius(CornerRadius::same(8));
                     if ui
-                        .selectable_label(state.layout.sidebar_open, "Sidebar")
-                        .on_hover_text(format!("Toggle sidebar ({}+B)", cmd_key))
+                        .add(palette_btn)
+                        .on_hover_text("Open Command Palette")
                         .clicked()
                     {
-                        state.layout.sidebar_open = !state.layout.sidebar_open;
-                        state.mark_layout_dirty();
+                        state.command_palette_open = !state.command_palette_open;
                     }
 
                     if platform::supports_custom_titlebar_drag() {

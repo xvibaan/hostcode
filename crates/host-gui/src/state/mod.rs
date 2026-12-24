@@ -47,6 +47,15 @@ pub enum WorkspaceMode {
     Research,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum OverviewTab {
+    #[default]
+    Overview,
+    Files,
+    Browser,
+    Terminal,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutSettings {
     pub sidebar_open: bool,
@@ -54,6 +63,12 @@ pub struct LayoutSettings {
     pub workspace_mode: WorkspaceMode,
     #[serde(default = "default_true")]
     pub terminal_open: bool,
+    #[serde(default)]
+    pub overview_open: bool,
+    #[serde(default)]
+    pub overview_tab: OverviewTab,
+    #[serde(default)]
+    pub overview_maximized: bool,
     /// Always defaults to false; desktop-control remains disabled.
     pub desktop_drawer_open: bool,
     #[serde(default)]
@@ -68,9 +83,12 @@ impl Default for LayoutSettings {
     fn default() -> Self {
         Self {
             sidebar_open: true,
-            sidebar_tab: SidebarTab::Files,
+            sidebar_tab: SidebarTab::Sessions,
             workspace_mode: WorkspaceMode::Split,
-            terminal_open: true,
+            terminal_open: false,
+            overview_open: true,
+            overview_tab: OverviewTab::Overview,
+            overview_maximized: false,
             desktop_drawer_open: false,
             last_workspace_root: None,
         }
@@ -457,6 +475,11 @@ pub struct AppState {
     pub agent_allow_write: bool,
     pub agent_allow_run: bool,
     pub agent_approve_side_effects: bool,
+    pub attach_active_file: bool,
+    pub show_slash_menu: bool,
+    pub session_search_query: String,
+    pub command_palette_open: bool,
+    pub command_palette_query: String,
 
     // Read-only public web research and page preview.
     pub research_query: String,
@@ -562,6 +585,11 @@ impl AppState {
             agent_allow_write: false,
             agent_allow_run: false,
             agent_approve_side_effects: false,
+            attach_active_file: true,
+            show_slash_menu: false,
+            session_search_query: String::new(),
+            command_palette_open: false,
+            command_palette_query: String::new(),
             research_query: String::new(),
             research_url: String::new(),
             research_busy: false,
@@ -1059,5 +1087,22 @@ mod tests {
         }
 
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn layout_settings_deserializes_legacy_json_without_overview_fields() {
+        let legacy = r#"{
+            "sidebar_open": true,
+            "sidebar_tab": "Files",
+            "workspace_mode": "Split",
+            "terminal_open": true,
+            "desktop_drawer_open": false
+        }"#;
+        let parsed: LayoutSettings = serde_json::from_str(legacy).unwrap();
+        assert!(parsed.sidebar_open);
+        assert!(!parsed.overview_open);
+        assert_eq!(parsed.overview_tab, OverviewTab::Overview);
+        assert!(!parsed.overview_maximized);
+        assert!(!parsed.desktop_drawer_open);
     }
 }
